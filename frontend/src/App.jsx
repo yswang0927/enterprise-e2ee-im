@@ -8,7 +8,34 @@ import {
   readImageDimensions
 } from './cryptoMedia.js';
 
-const DEFAULT_BASE_URL = window.location.origin;
+import {
+  isDesktop,
+  getInitialBaseUrl,
+  getPlatformConfig,
+  persistHomeserverUrl,
+  loadSessionsFromBridge,
+  saveSessionsToBridge,
+  setBadgeCount,
+  showDesktopNotification,
+  onNotificationClick,
+  openDecryptedFile,
+  setNotificationsEnabled as persistNotificationsEnabled,
+  requestNotificationPermission,
+  indexSearchMessages,
+  removeSearchIndexMessage,
+  clearSearchIndex
+} from './platform/bridge.js';
+import SidebarNav from './client/SidebarNav.jsx';
+import ConversationList from './client/ConversationList.jsx';
+import ContactsView from './client/ContactsView.jsx';
+import ChatPanel from './client/ChatPanel.jsx';
+import RoomDrawer from './client/RoomDrawer.jsx';
+import SettingsModal from './client/SettingsModal.jsx';
+import CreateGroupModal from './client/CreateGroupModal.jsx';
+import SearchModal from './client/SearchModal.jsx';
+import ProfileModal from './client/ProfileModal.jsx';
+
+const DEFAULT_BASE_URL = getInitialBaseUrl();
 
 const SESSIONS_STORAGE_KEY = 'im_matrix_sessions_v1';
 const LAST_SESSION_KEY = 'im_matrix_last_session_v1';
@@ -30,15 +57,30 @@ function getAccountDbNames(userId) {
   };
 }
 
+let sessionsCache = null;
+
 function loadSavedSessions() {
+  if (sessionsCache !== null) {
+    return { ...sessionsCache };
+  }
   try {
     const raw = localStorage.getItem(SESSIONS_STORAGE_KEY);
-    if (!raw) return {};
+    if (!raw) {
+      sessionsCache = {};
+      return {};
+    }
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    sessionsCache = parsed && typeof parsed === 'object' ? parsed : {};
+    return { ...sessionsCache };
   } catch (_) {
+    sessionsCache = {};
     return {};
   }
+}
+
+function setSessionsCache(next) {
+  sessionsCache = next && typeof next === 'object' ? { ...next } : {};
+  return { ...sessionsCache };
 }
 
 function upsertSavedSession(session) {
@@ -51,7 +93,8 @@ function upsertSavedSession(session) {
       accessToken: session.accessToken,
       savedAt: Date.now()
     };
-    localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(all));
+    setSessionsCache(all);
+    void saveSessionsToBridge(all);
     localStorage.setItem(LAST_SESSION_KEY, session.userId);
     sessionStorage.setItem(TAB_SESSION_KEY, session.userId);
     sessionStorage.removeItem(TAB_SWITCH_FLAG_KEY);
@@ -65,11 +108,8 @@ function removeSavedSession(userId) {
   try {
     const all = loadSavedSessions();
     delete all[userId];
-    if (Object.keys(all).length > 0) {
-      localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(all));
-    } else {
-      localStorage.removeItem(SESSIONS_STORAGE_KEY);
-    }
+    setSessionsCache(all);
+    void saveSessionsToBridge(all);
     if (localStorage.getItem(LAST_SESSION_KEY) === userId) {
       const remaining = Object.keys(all);
       if (remaining.length > 0) {
@@ -221,6 +261,7 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
   const [objectUrl, setObjectUrl] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const decryptedBufRef = useRef(null);
 
   const isImage = content.msgtype === 'm.image';
   const encryptedFile = content.file;
@@ -250,6 +291,7 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
         if (parsedEncFile) {
           buf = await decryptAttachment(buf, parsedEncFile);
         }
+        decryptedBufRef.current = buf;
         const blob = new Blob([buf], { type: mimeType });
         createdUrl = URL.createObjectURL(blob);
         if (active) setObjectUrl(createdUrl);
@@ -297,9 +339,20 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
         </div>
       </div>
       {objectUrl ? (
-        <a href={objectUrl} download={fileName} className="btn-xs primary media-dl-btn">
-          下载
-        </a>
+        <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+          {isDesktop() && (
+            <button
+              type="button"
+              className="btn-xs primary media-dl-btn"
+              onClick={() => openDecryptedFile({ fileName, data: decryptedBufRef.current })}
+            >
+              打开
+            </button>
+          )}
+          <a href={objectUrl} download={fileName} className="btn-xs primary media-dl-btn">
+            下载
+          </a>
+        </div>
       ) : (
         <span className="media-loading">{loading ? '解密中...' : ''}</span>
       )}
@@ -340,6 +393,21 @@ export default function App() {
   const [inputText, setInputText] = useState('');
   const [uploading, setUploading] = useState(false);
   const [logs, setLogs] = useState([]);
+
+  // WeCom-style workbench state
+  const [activeNav, setActiveNav] = useState('messages');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [myProfile, setMyProfile] = useState({ displayname: '', avatarUrl: null });
+  const [avatarObjectUrl, setAvatarObjectUrl] = useState(null);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [drafts, setDrafts] = useState({});
+  const [editingEvent, setEditingEvent] = useState(null);
+  const [pinnedRoomIds, setPinnedRoomIds] = useState(() => new Set());
+  const [mutedRoomIds, setMutedRoomIds] = useState(() => new Set());
 
   // E2EE Key Backup & Recovery Key state
   const [backupVersion, setBackupVersion] = useState(null);
@@ -439,8 +507,16 @@ export default function App() {
     const all = cli.getRooms();
     const joined = all.filter((r) => r.getMyMembership() === 'join');
     const invited = all.filter((r) => r.getMyMembership() === 'invite');
+    const nextPinned = new Set();
+    const nextMuted = new Set();
+    for (const r of joined) {
+      if (r.tags?.['m.favourite']) nextPinned.add(r.roomId);
+      if (r.getAccountData?.('im.mute')?.getContent?.()?.muted) nextMuted.add(r.roomId);
+    }
     setRooms([...joined]);
     setInvites([...invited]);
+    setPinnedRoomIds(nextPinned);
+    setMutedRoomIds(nextMuted);
   }, []);
 
   const refreshBackupStatus = useCallback(async (cli) => {
@@ -842,15 +918,63 @@ export default function App() {
 
     let ownKeysChecked = false;
     let directoryLoaded = false;
+    let initialSyncPrepared = false;
+    const liveEncryptedNotified = new Set();
+
+    const extractIndexableItem = (ev, roomObj) => {
+      if (!ev || !roomObj) return null;
+      const t = ev.getType?.();
+      if (t !== 'm.room.message' && t !== 'm.room.encrypted') return null;
+      if (ev.isRedacted?.() || ev.isDecryptionFailure?.()) return null;
+      const content = ev.getContent?.() || {};
+      const rel = content['m.relates_to'];
+      if (rel?.rel_type === 'm.replace' && rel?.event_id && content['m.new_content']?.body) {
+        return {
+          eventId: rel.event_id,
+          roomId: roomObj.roomId,
+          roomName: roomObj.name || roomObj.roomId,
+          sender: ev.getSender?.() || '',
+          ts: ev.getTs?.() || Date.now(),
+          body: content['m.new_content'].body
+        };
+      }
+      const body = content.body;
+      if (!body || typeof body !== 'string') return null;
+      return {
+        eventId: ev.getId?.(),
+        roomId: roomObj.roomId,
+        roomName: roomObj.name || roomObj.roomId,
+        sender: ev.getSender?.() || '',
+        ts: ev.getTs?.() || Date.now(),
+        body
+      };
+    };
 
     cli.on(sdk.ClientEvent.Sync, (state, _prevState, data) => {
       setSyncState(state);
       if (state === 'PREPARED') {
+        initialSyncPrepared = true;
         const fromCache = Boolean(data?.fromCache);
         addLog(fromCache ? '已从本地 IndexedDB 缓存恢复房间列表' : 'Initial /sync 完成 (PREPARED)', 'ok');
         refreshRooms(cli);
         refreshBackupStatus(cli);
         flushAllOutboxes();
+        requestNotificationPermission();
+
+        // Batch-index existing decrypted messages into local SQLite FTS5
+        if (isDesktop()) {
+          const batch = [];
+          for (const r of cli.getRooms()) {
+            if (r.getMyMembership() !== 'join') continue;
+            for (const ev of (r.getLiveTimeline?.()?.getEvents?.() || [])) {
+              const item = extractIndexableItem(ev, r);
+              if (item) batch.push(item);
+            }
+          }
+          if (batch.length > 0) {
+            void indexSearchMessages(session.userId, batch);
+          }
+        }
 
         if (!fromCache && !ownKeysChecked) {
           ownKeysChecked = true;
@@ -913,16 +1037,53 @@ export default function App() {
       refreshRooms(cli);
       const type = event.getType();
       if (type === 'm.room.message' || type === 'm.room.encrypted') {
+        const isEdit = event.getContent?.()?.['m.relates_to']?.rel_type === 'm.replace';
+        const indexItem = extractIndexableItem(event, room);
+        if (indexItem) {
+          void indexSearchMessages(session.userId, [indexItem]);
+        }
+
+        const isRoomMuted = Boolean(room.getAccountData?.('im.mute')?.getContent?.()?.muted);
         if (room.roomId === currentRoomRef.current) {
           setTimelineVersion((v) => v + 1);
-        } else if (event.getSender() !== session.userId) {
+          if (!isEdit && event.getSender() !== session.userId && document.hidden && !isRoomMuted) {
+            if (type === 'm.room.encrypted') {
+              liveEncryptedNotified.add(event.getId());
+            } else {
+              showDesktopNotification({
+                title: room.name || '新消息',
+                body: `${event.getSender()}: ${event.getContent()?.body || '收到新消息'}`,
+                roomId: room.roomId,
+                eventId: event.getId()
+              });
+            }
+          }
+        } else if (!isEdit && event.getSender() !== session.userId) {
           setUnreadMap((prev) => ({
             ...prev,
             [room.roomId]: (prev[room.roomId] || 0) + 1
           }));
           addLog(`收到房间 [${room.name || room.roomId}] 新消息`, 'ok');
+          if (!isRoomMuted) {
+            if (type === 'm.room.encrypted') {
+              liveEncryptedNotified.add(event.getId());
+            } else {
+              showDesktopNotification({
+                title: room.name || '新消息',
+                body: `${event.getSender()}: ${event.getContent()?.body || '收到新消息'}`,
+                roomId: room.roomId,
+                eventId: event.getId()
+              });
+            }
+          }
         }
       } else if (type === 'm.reaction' || type === 'm.room.redaction') {
+        if (type === 'm.room.redaction') {
+          const targetId = event.getAssociatedId?.() || event.event?.redacts || event.getContent()?.redacts;
+          if (targetId) {
+            void removeSearchIndexMessage(session.userId, targetId);
+          }
+        }
         if (type === 'm.reaction') {
           const rel = event.getContent()?.['m.relates_to'];
           if (rel?.key) {
@@ -935,7 +1096,11 @@ export default function App() {
       }
     });
 
-    cli.on(sdk.RoomEvent.Redaction, (_event, room) => {
+    cli.on(sdk.RoomEvent.Redaction, (event, room) => {
+      const targetId = event?.getAssociatedId?.() || event?.event?.redacts || event?.getContent?.()?.redacts;
+      if (targetId) {
+        void removeSearchIndexMessage(session.userId, targetId);
+      }
       if (room?.roomId === currentRoomRef.current) {
         setTimelineVersion((v) => v + 1);
       }
@@ -943,12 +1108,39 @@ export default function App() {
 
     cli.on(sdk.MatrixEventEvent.Decrypted, (event, err) => {
       const roomId = event.getRoomId();
-      const evId = (event.getId() || '').slice(0, 10);
+      const rawEvId = event.getId() || '';
+      const evId = rawEvId.slice(0, 10);
       if (err || event.isDecryptionFailure()) {
         const reason = err?.message || event.decryptionFailureReason || event.getContent()?.body || 'unknown';
         addLog(`E2EE 解密失败: ${evId}... (${reason})`, 'err');
       } else {
         addLog(`E2EE 解密成功: ${evId}...`, 'ok');
+        const roomObj = cli.getRoom(roomId);
+        const indexItem = extractIndexableItem(event, roomObj);
+        if (indexItem) {
+          void indexSearchMessages(session.userId, [indexItem]);
+        }
+        if (
+          initialSyncPrepared &&
+          liveEncryptedNotified.delete(rawEvId) &&
+          event.getSender() !== session.userId
+        ) {
+          const isRoomMuted = Boolean(roomObj?.getAccountData?.('im.mute')?.getContent?.()?.muted);
+          if (!isRoomMuted) {
+            const c = event.getContent?.() || {};
+            const preview = c.msgtype === 'm.image'
+              ? '[图片]'
+              : c.msgtype === 'm.file'
+                ? `[文件] ${c.body || ''}`
+                : (c.body || '收到一条加密消息');
+            showDesktopNotification({
+              title: roomObj?.name || '新消息',
+              body: `${event.getSender()}: ${preview}`,
+              roomId,
+              eventId: rawEvId
+            });
+          }
+        }
       }
       if (roomId === currentRoomRef.current) {
         setTimelineVersion((v) => v + 1);
@@ -1008,6 +1200,19 @@ export default function App() {
     // 若 IndexedDBStore 已加载本地房间，先立即渲染
     refreshRooms(cli);
     await cli.startClient({ initialSyncLimit: 50 });
+    fetch(`${cleanBaseUrl}/_matrix/client/v3/profile/${encodeURIComponent(session.userId)}`, {
+      headers: { Authorization: `Bearer ${session.accessToken}` }
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p) => {
+        if (p) {
+          setMyProfile({
+            displayname: p.displayname || '',
+            avatarUrl: p.avatar_url || null
+          });
+        }
+      })
+      .catch(() => {});
   }, [addLog, flushAllOutboxes, flushOutboxForRoom, getOutboxStorageKey, refreshBackupStatus, refreshCurrentRoomE2eeHint, refreshRooms]);
 
   // 页面刷新自动免密恢复当前标签页（或最近一次）的登录会话
@@ -1017,11 +1222,20 @@ export default function App() {
 
     const tryAutoRestore = async () => {
       try {
+        const bridged = await loadSessionsFromBridge();
+        const all = setSessionsCache(bridged);
+        setSavedSessions(all);
+
+        const cfg = await getPlatformConfig();
+        setNotificationsEnabled(cfg?.notificationsEnabled !== false);
+        if (isDesktop() && cfg?.homeserverUrl) {
+          setBaseUrl(cfg.homeserverUrl);
+        }
+
         if (sessionStorage.getItem(TAB_SWITCH_FLAG_KEY) === '1') {
           setRestoringSession(false);
           return;
         }
-        const all = loadSavedSessions();
         const tabUser = sessionStorage.getItem(TAB_SESSION_KEY);
         const lastUser = localStorage.getItem(LAST_SESSION_KEY);
         const candidate = (tabUser && all[tabUser]) || (lastUser && all[lastUser]) || null;
@@ -1136,14 +1350,18 @@ export default function App() {
     try {
       const cleanBaseUrl = baseUrl.trim().replace(/\/$/, '');
       const cleanUser = username.trim();
+      if (isDesktop()) {
+        void persistHomeserverUrl(cleanBaseUrl);
+      }
 
       const tempClient = sdk.createClient({ baseUrl: cleanBaseUrl });
+      const clientLabel = isDesktop() ? 'Enterprise Desktop Client' : 'Enterprise Web Client';
       const loginPayload = {
         identifier: { type: 'm.id.user', user: cleanUser },
         password,
         initial_device_display_name: useMemoryCrypto
-          ? 'Enterprise Web Client (Ephemeral)'
-          : 'Enterprise Web Client'
+          ? `${clientLabel} (Ephemeral)`
+          : clientLabel
       };
 
       const loginRes = await tempClient.login('m.login.password', loginPayload);
@@ -1347,6 +1565,7 @@ export default function App() {
     }
     if (logoutUserId) {
       await deleteAccountIndexedDBs(logoutUserId);
+      await clearSearchIndex(logoutUserId);
       const remaining = removeSavedSession(logoutUserId);
       setSavedSessions(remaining);
       try {
@@ -1361,7 +1580,14 @@ export default function App() {
   };
 
   const openRoom = (roomId) => {
+    const prevRoomId = currentRoomRef.current;
+    if (prevRoomId && prevRoomId !== roomId) {
+      setDrafts((prev) => ({ ...prev, [prevRoomId]: inputText }));
+    }
+    setActiveNav('messages');
     setCurrentRoomId(roomId);
+    setInputText(drafts[roomId] || '');
+    setEditingEvent(null);
     setReplyingTo((prev) => (prev && prev.roomId === roomId ? prev : null));
     setUnreadMap((prev) => {
       const next = { ...prev };
@@ -1373,6 +1599,67 @@ export default function App() {
       refreshCurrentRoomE2eeHint(client, roomId, { force: true });
     }
   };
+
+  const openRoomRef = useRef(openRoom);
+  openRoomRef.current = openRoom;
+  const jumpToMessageRef = useRef(null);
+
+  useEffect(() => {
+    const totalUnread = Object.values(unreadMap).reduce((sum, n) => sum + (Number(n) || 0), 0);
+    setBadgeCount(totalUnread);
+  }, [unreadMap]);
+
+  useEffect(() => {
+    return onNotificationClick(({ roomId, eventId }) => {
+      if (roomId) {
+        openRoomRef.current(roomId);
+        if (eventId) {
+          setTimeout(() => jumpToMessageRef.current?.(eventId), 150);
+        }
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const mxc = myProfile?.avatarUrl;
+    const token = me?.accessToken;
+    if (!mxc || !token) {
+      setAvatarObjectUrl(null);
+      return;
+    }
+    let active = true;
+    let createdUrl = null;
+    const httpUrl = mxcToDownloadUrl(baseUrl, mxc);
+    if (!httpUrl) {
+      setAvatarObjectUrl(null);
+      return;
+    }
+    fetch(httpUrl, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => (res.ok ? res.blob() : null))
+      .then((blob) => {
+        if (!active || !blob) return;
+        createdUrl = URL.createObjectURL(blob);
+        setAvatarObjectUrl(createdUrl);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [myProfile?.avatarUrl, baseUrl, me?.accessToken]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (meRef.current) {
+          setSearchOpen((v) => !v);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const findExistingDM = (cli, myUserId, targetUserId) => {
     const allRooms = cli.getRooms();
@@ -1448,12 +1735,10 @@ export default function App() {
     }
   };
 
-  const createEncryptedGroup = async () => {
-    if (!client) return;
-    const name = window.prompt('请输入加密群聊名称：', '企业研发加密群');
-    if (!name) return;
+  const createEncryptedGroup = async (name, selectedUserIds) => {
+    if (!client || !name) return;
     try {
-      const inviteIds = directory.map((u) => u.user_id);
+      const inviteIds = Array.isArray(selectedUserIds) ? selectedUserIds : [];
       const res = await client.createRoom({
         name,
         invite: inviteIds,
@@ -1490,13 +1775,11 @@ export default function App() {
     }
   };
 
-  const inviteMemberToRoom = async () => {
-    if (!client || !currentRoomId) return;
-    const target = window.prompt('请输入要拉入群聊的 Matrix User ID（如 @bob:im.local）：');
-    if (!target || !target.trim()) return;
+  const inviteMemberToRoom = async (targetUserId) => {
+    if (!client || !currentRoomId || !targetUserId) return;
     try {
-      await client.invite(currentRoomId, target.trim());
-      addLog(`已拉入 ${target.trim()} 加入当前会话`, 'ok');
+      await client.invite(currentRoomId, targetUserId.trim());
+      addLog(`已拉入 ${targetUserId.trim()} 加入当前会话`, 'ok');
       setTimeout(() => {
         refreshRooms(client);
         refreshCurrentRoomE2eeHint(client, currentRoomId, { force: true });
@@ -1506,15 +1789,60 @@ export default function App() {
     }
   };
 
-  const kickMember = async () => {
-    if (!client || !currentRoomId) return;
-    const target = window.prompt('请输入要移出群聊的 Matrix User ID（如 @charlie:im.local）：');
-    if (!target) return;
+  const kickMember = async (targetUserId) => {
+    if (!client || !currentRoomId || !targetUserId) return;
     try {
-      await client.kick(currentRoomId, target.trim(), 'Removed by admin');
-      addLog(`已移出 ${target.trim()}，matrix-js-sdk 将自动轮换 Megolm 群密钥`, 'warn');
+      await client.kick(currentRoomId, targetUserId.trim(), 'Removed by admin');
+      addLog(`已移出 ${targetUserId.trim()}，matrix-js-sdk 将自动轮换 Megolm 群密钥`, 'warn');
     } catch (err) {
       addLog(`踢人失败: ${err.message}`, 'err');
+    }
+  };
+
+  const togglePinRoom = async (roomId) => {
+    if (!client || !roomId) return;
+    const pinned = pinnedRoomIds.has(roomId);
+    try {
+      if (pinned) {
+        await client.deleteRoomTag(roomId, 'm.favourite');
+      } else {
+        await client.setRoomTag(roomId, 'm.favourite', { order: 0.5 });
+      }
+      setPinnedRoomIds((prev) => {
+        const next = new Set(prev);
+        if (pinned) next.delete(roomId);
+        else next.add(roomId);
+        return next;
+      });
+    } catch (err) {
+      addLog(`置顶操作失败: ${err.message}`, 'err');
+    }
+  };
+
+  const toggleMuteRoom = async (roomId) => {
+    if (!client || !roomId) return;
+    const muted = mutedRoomIds.has(roomId);
+    try {
+      await client.setRoomAccountData(roomId, 'im.mute', { muted: !muted });
+      setMutedRoomIds((prev) => {
+        const next = new Set(prev);
+        if (muted) next.delete(roomId);
+        else next.add(roomId);
+        return next;
+      });
+    } catch (err) {
+      addLog(`免打扰设置失败: ${err.message}`, 'err');
+    }
+  };
+
+  const redactMessage = async (eventId) => {
+    if (!client || !currentRoomId || !eventId) return;
+    try {
+      await client.redactEvent(currentRoomId, eventId);
+      addLog(`已撤回消息 ${eventId.slice(0, 10)}...`, 'ok');
+      setTimelineVersion((v) => v + 1);
+    } catch (err) {
+      addLog(`撤回失败: ${err.message}`, 'err');
     }
   };
 
@@ -1522,9 +1850,29 @@ export default function App() {
     e.preventDefault();
     const text = inputText.trim();
     if (!text || !client || !currentRoomId || !me) return;
+
+    if (editingEvent && editingEvent.roomId === currentRoomId) {
+      try {
+        await client.sendMessage(currentRoomId, {
+          msgtype: 'm.text',
+          body: `* ${text}`,
+          'm.new_content': { msgtype: 'm.text', body: text },
+          'm.relates_to': { rel_type: 'm.replace', event_id: editingEvent.eventId }
+        });
+        setEditingEvent(null);
+        setInputText('');
+        setDrafts((prev) => ({ ...prev, [currentRoomId]: '' }));
+        setTimelineVersion((v) => v + 1);
+      } catch (err) {
+        addLog(`编辑失败: ${err.message}`, 'err');
+      }
+      return;
+    }
+
     const activeReply = replyingTo && replyingTo.roomId === currentRoomId ? replyingTo : null;
     try {
       setInputText('');
+      setDrafts((prev) => ({ ...prev, [currentRoomId]: '' }));
       setReplyingTo(null);
       const check = await checkRoomRecipientsReady(client, currentRoomId, me.accessToken, me.userId);
       applyRoomE2eeCheckToBanner(check);
@@ -1555,9 +1903,7 @@ export default function App() {
     }
   };
 
-  const handleFileSelected = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+  const uploadFileDirect = async (file) => {
     if (!file || !client || !currentRoomId || !me) return;
 
     setUploading(true);
@@ -1589,6 +1935,12 @@ export default function App() {
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleFileSelected = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    await uploadFileDirect(file);
   };
 
   const QUICK_REACTIONS = ['👍', '❤️', '😂', '😍'];
@@ -1724,6 +2076,7 @@ export default function App() {
       }, 1600);
     }
   };
+  jumpToMessageRef.current = jumpToMessage;
 
   const messageCount = messages.length;
   const currentOutboxCount = (outboxByRoom[currentRoomId] || []).length;
@@ -1811,371 +2164,199 @@ export default function App() {
             {loggingIn ? '正在登录并初始化 Rust WASM...' : '登录'}
           </button>
           {loginError && <div className="err-text">{loginError}</div>}
-          <div style={{ marginTop: '14px', fontSize: '12px', color: '#6b7280', display: 'flex', justifyContent: 'space-between' }}>
-            <span>首次部署请先初始化管理员并创建账号</span>
-            <a href="/admin" style={{ color: '#2563eb', textDecoration: 'none', fontWeight: 500 }}>进入管理后台 →</a>
-          </div>
+          {!isDesktop() && (
+            <div style={{ marginTop: '14px', fontSize: '12px', color: '#6b7280', display: 'flex', justifyContent: 'space-between' }}>
+              <span>首次部署请先初始化管理员并创建账号</span>
+              <a href="/admin" style={{ color: '#2563eb', textDecoration: 'none', fontWeight: 500 }}>进入管理后台 →</a>
+            </div>
+          )}
         </form>
       </div>
     );
   }
 
+  const totalUnread = Object.values(unreadMap).reduce((sum, n) => sum + (Number(n) || 0), 0);
+
   return (
-    <div className="app-grid">
-      {/* Left Sidebar */}
-      <aside className="sidebar">
-        <div className="me-bar">
-          <div>
-            <div className="me-name">{me.userId}</div>
-            <div className="me-meta">Device: {me.deviceId} | {syncState}</div>
-          </div>
-          <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
-            {!me.memoryMode && (
-              <button className="btn-xs" onClick={handleSwitchAccount} title="保留当前会话并切换或添加其他账号">
-                切换
-              </button>
-            )}
-            <button className="btn-xs danger" onClick={handleLogout} title="注销当前设备并清理本账号 IndexedDB">
-              退出
-            </button>
-          </div>
-        </div>
+    <div className="wc-shell">
+      <SidebarNav
+        me={me}
+        profile={myProfile}
+        avatarObjectUrl={avatarObjectUrl}
+        syncState={syncState}
+        activeNav={activeNav}
+        onSelectNav={setActiveNav}
+        totalUnread={totalUnread}
+        onOpenProfile={() => setProfileOpen(true)}
+        onOpenSearch={() => setSearchOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onSwitchAccount={handleSwitchAccount}
+        onLogout={handleLogout}
+      />
 
-        {/* E2EE Key Backup Bar */}
-        <div className="backup-bar">
-          <div className="backup-status">
-            {backupVersion ? `🛡 密钥备份已开启 (v${backupVersion})` : '⚠ 未开启密钥备份'}
-          </div>
-          <div className="backup-actions">
-            <button
-              className="btn-xs primary"
-              disabled={backupBusy}
-              onClick={handleSetupKeyBackup}
-            >
-              {backupVersion ? '重置备份' : '开启备份'}
-            </button>
-            <button
-              className="btn-xs"
-              disabled={backupBusy}
-              onClick={() => setModalMode('restore-key')}
-            >
-              🔑 恢复密钥
-            </button>
-          </div>
-        </div>
+      {activeNav === 'contacts' ? (
+        <ContactsView
+          directory={directory}
+          onStartDM={startEncryptedDM}
+          onOpenCreateGroup={() => setCreateGroupOpen(true)}
+        />
+      ) : (
+        <div className="wc-messages-layout">
+          <ConversationList
+            client={client}
+            rooms={rooms}
+            invites={invites}
+            currentRoomId={currentRoomId}
+            unreadMap={unreadMap}
+            pinnedRoomIds={pinnedRoomIds}
+            mutedRoomIds={mutedRoomIds}
+            drafts={drafts}
+            onOpenRoom={openRoom}
+            onAcceptInvite={acceptInvite}
+            onOpenCreateGroup={() => setCreateGroupOpen(true)}
+          />
 
-        <div className="sec-head">
-          <span>企业通讯录（点击发起 E2EE 单聊）</span>
-        </div>
-        <ul className="sec-list">
-          {directory.map((u) => (
-            <li key={u.user_id} onClick={() => startEncryptedDM(u)}>
-              <span>{u.display_name || u.user_id}</span>
-              <span className="me-meta">{u.user_id.split(':')[0]}</span>
-            </li>
-          ))}
-        </ul>
-
-        {invites.length > 0 && (
-          <>
-            <div className="sec-head">
-              <span>待接受邀请 ({invites.length})</span>
-            </div>
-            <ul className="sec-list">
-              {invites.map((r) => (
-                <li key={r.roomId}>
-                  <span>{r.name || r.roomId}</span>
-                  <button className="btn-xs primary" onClick={() => acceptInvite(r.roomId)}>
-                    接受
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-
-        <div className="sec-head">
-          <span>我的加密会话 ({rooms.length})</span>
-          <button className="btn-xs primary" onClick={createEncryptedGroup}>+ 建群</button>
-        </div>
-        <ul className="sec-list grow">
-          {rooms.map((r) => {
-            const encrypted = client.isRoomEncrypted(r.roomId);
-            const unread = unreadMap[r.roomId] || 0;
-            return (
-              <li
-                key={r.roomId}
-                className={r.roomId === currentRoomId ? 'active' : ''}
-                onClick={() => openRoom(r.roomId)}
-              >
-                <span>{encrypted ? '🔒 ' : ''}{r.name || r.roomId}</span>
-                {unread > 0 && <span className="badge">{unread}</span>}
-              </li>
-            );
-          })}
-        </ul>
-      </aside>
-
-      {/* Center Chat */}
-      <main className="chat-pane">
-        {currentRoom ? (
-          <>
-            <div className="chat-head">
-              <div>
-                <div className="chat-title">
-                  {client.isRoomEncrypted(currentRoom.roomId) ? '🔒 ' : ''}
-                  {currentRoom.name || currentRoom.roomId}
-                </div>
-                <div className="chat-sub">
-                  Room: {currentRoom.roomId} | 成员数: {currentRoom.getJoinedMemberCount()}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '6px' }}>
-                <button className="btn-xs primary" onClick={inviteMemberToRoom}>+ 拉人入群</button>
-                <button className="btn-xs danger" onClick={kickMember}>移出成员 (轮换密钥)</button>
-              </div>
-            </div>
-
-            <div className="msg-list">
-              {messages.map((ev) => {
-                const evId = ev.getId();
-                const isMine = ev.getSender() === me.userId;
-                const isEncrypted = ev.isEncrypted();
-                const isRedacted = ev.isRedacted?.() || redactedEventIds.has(evId);
-                const isDecryptionFailure = !isRedacted && ev.isDecryptionFailure();
-                const editedContent = !isRedacted ? editsByEventId[evId] : null;
-                const content = editedContent || ev.getContent() || {};
-                const isMedia = !isRedacted && (content.msgtype === 'm.image' || content.msgtype === 'm.file');
-                const reactionMap = reactionsByEventId[evId] || {};
-                const reactionList = Object.values(reactionMap);
-
-                const replyToId = !isRedacted ? getReplyToEventId(ev) : null;
-                const replyTargetEv = replyToId
-                  ? (eventById[replyToId] || currentRoom.findEventById?.(replyToId) || fetchedReplyEvents[replyToId] || null)
-                  : null;
-                const displayBody = content.body
-                  ? (replyToId ? stripReplyFallback(content.body) : content.body)
-                  : (ev.getType() === 'm.room.encrypted' ? '[解密中...]' : JSON.stringify(content));
-
-                return (
-                  <div
-                    key={evId}
-                    id={`msg-${evId}`}
-                    className={`msg-bubble ${isMine ? 'mine' : ''} ${highlightedEventId === evId ? 'msg-highlight' : ''}`}
-                  >
-                    <div className="msg-head-row">
-                      <div className="msg-sender">{ev.getSender()}</div>
-                      {!isRedacted && (
-                        <div className="msg-quick-react">
-                          <button
-                            type="button"
-                            className="quick-react-btn quick-reply-btn"
-                            title="回复此消息"
-                            onClick={() =>
-                              setReplyingTo({
-                                roomId: currentRoom.roomId,
-                                eventId: evId,
-                                sender: ev.getSender(),
-                                preview: getEventPreview(ev, evId)
-                              })
-                            }
-                          >
-                            ↩
-                          </button>
-                          {QUICK_REACTIONS.map((emoji) => {
-                            const myReactEvId = reactionMap[emoji]?.senders?.get(me.userId) || null;
-                            return (
-                              <button
-                                key={emoji}
-                                type="button"
-                                className={`quick-react-btn ${myReactEvId ? 'active' : ''}`}
-                                title={myReactEvId ? `取消 ${emoji}` : `回应 ${emoji}`}
-                                onClick={() => toggleReaction(evId, emoji, myReactEvId)}
-                              >
-                                {emoji}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                    {replyToId && (
-                      <div
-                        className="reply-quote"
-                        title="点击定位原消息"
-                        onClick={() => jumpToMessage(replyToId)}
-                      >
-                        <div className="reply-quote-sender">
-                          ↩ {replyTargetEv ? replyTargetEv.getSender() : '原消息'}
-                        </div>
-                        <div className="reply-quote-body">
-                          {getEventPreview(replyTargetEv, replyToId)}
-                        </div>
-                      </div>
-                    )}
-                    {isRedacted ? (
-                      <div className="msg-text msg-redacted">[该消息已被撤回]</div>
-                    ) : isDecryptionFailure ? (
-                      <div className="msg-text">[正在等待或无法解密该 Megolm 消息]</div>
-                    ) : isMedia ? (
-                      <MediaAttachment
-                        content={content}
-                        baseUrl={baseUrl}
-                        accessToken={me.accessToken}
-                      />
-                    ) : (
-                      <div className="msg-text">
-                        {displayBody}
-                        {editedContent && <span className="msg-edited"> (已编辑)</span>}
-                      </div>
-                    )}
-                    {!isRedacted && reactionList.length > 0 && (
-                      <div className="msg-reactions">
-                        {reactionList.map((r) => {
-                          const senders = Array.from(r.senders.keys());
-                          const myReactEvId = r.senders.get(me.userId) || null;
-                          return (
-                            <button
-                              key={r.key}
-                              type="button"
-                              className={`reaction-pill ${myReactEvId ? 'active' : ''}`}
-                              title={`${senders.join(', ')}${myReactEvId ? ' (点击取消)' : ' (点击+1)'}`}
-                              onClick={() => toggleReaction(evId, r.key, myReactEvId)}
-                            >
-                              <span>{r.key}</span>
-                              <span className="reaction-count">{senders.length}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                    <div className={`msg-tag ${isDecryptionFailure ? 'warn' : ''}`}>
-                      {isRedacted
-                        ? 'Redacted'
-                        : isEncrypted
-                          ? (isDecryptionFailure ? '⚠ Megolm Decryption Failed' : '🔒 E2EE Megolm Verified')
-                          : 'Plaintext'}
-                    </div>
-                  </div>
-                );
-              })}
-              {(outboxByRoom[currentRoom.roomId] || []).map((item) => (
-                <div key={item.id} className="msg-bubble mine outbox-bubble">
-                  <div className="msg-sender">{me.userId} (本地暂存 Outbox)</div>
-                  {item.replyTo && (
-                    <div className="reply-quote">
-                      <div className="reply-quote-sender">↩ {item.replyTo.sender}</div>
-                      <div className="reply-quote-body">{item.replyTo.preview}</div>
-                    </div>
-                  )}
-                  <div className="msg-text">
-                    {item.kind === 'file'
-                      ? `📎 [待加密附件] ${item.fileName} (${formatFileSize(item.fileSize)})`
-                      : item.text}
-                  </div>
-                  <div className="outbox-footer">
-                    <span className="msg-tag warn">⏳ {item.reason}</span>
-                    <div className="outbox-actions">
-                      <button
-                        type="button"
-                        className="btn-xs"
-                        onClick={() => flushOutboxForRoom(currentRoom.roomId)}
-                      >
-                        重试
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-xs danger"
-                        onClick={() => removeOutboxItem(currentRoom.roomId, item.id)}
-                      >
-                        取消
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-              <div ref={msgEndRef} />
-            </div>
-
-            {roomE2eeHint && (
-              <div className={`outbox-banner ${roomE2eeHint.type === 'warn' ? 'e2ee-warn-banner' : ''}`}>
-                <span>
-                  {roomE2eeHint.type === 'warn'
-                    ? `⚠ ${roomE2eeHint.text}`
-                    : `ℹ ${roomE2eeHint.text}；此时发送的消息将暂存在本机 Outbox，待对方首次登录激活后自动端到端加密发出。`}
-                </span>
-                <button
-                  type="button"
-                  className="btn-xs"
-                  onClick={() => refreshCurrentRoomE2eeHint(client, currentRoom.roomId, { force: true })}
-                >
-                  刷新检测
-                </button>
-              </div>
-            )}
-
-            {replyingTo && replyingTo.roomId === currentRoom.roomId && (
-              <div className="reply-composer-bar">
-                <div className="reply-composer-info">
-                  <span className="reply-composer-label">↩ 回复 {replyingTo.sender}：</span>
-                  <span className="reply-composer-preview">{replyingTo.preview}</span>
-                </div>
-                <button
-                  type="button"
-                  className="btn-xs"
-                  onClick={() => setReplyingTo(null)}
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-
-            <form className="composer" onSubmit={sendMessage}>
-              <input
-                ref={fileInputRef}
-                type="file"
-                style={{ display: 'none' }}
-                onChange={handleFileSelected}
+          <ChatPanel
+            client={client}
+            me={me}
+            currentRoom={currentRoom}
+            messages={messages}
+            outboxItems={currentRoom ? (outboxByRoom[currentRoom.roomId] || []) : []}
+            redactedEventIds={redactedEventIds}
+            editsByEventId={editsByEventId}
+            reactionsByEventId={reactionsByEventId}
+            eventById={eventById}
+            fetchedReplyEvents={fetchedReplyEvents}
+            highlightedEventId={highlightedEventId}
+            roomE2eeHint={roomE2eeHint}
+            replyingTo={replyingTo}
+            editingEvent={editingEvent}
+            inputText={inputText}
+            uploading={uploading}
+            fileInputRef={fileInputRef}
+            msgEndRef={msgEndRef}
+            isPinned={currentRoom ? pinnedRoomIds.has(currentRoom.roomId) : false}
+            isMuted={currentRoom ? mutedRoomIds.has(currentRoom.roomId) : false}
+            drawerOpen={drawerOpen}
+            quickReactions={QUICK_REACTIONS}
+            formatFileSize={formatFileSize}
+            getReplyToEventId={getReplyToEventId}
+            stripReplyFallback={stripReplyFallback}
+            getEventPreview={getEventPreview}
+            renderMediaAttachment={(content) => (
+              <MediaAttachment
+                content={content}
+                baseUrl={baseUrl}
+                accessToken={me.accessToken}
               />
-              <button
-                type="button"
-                className="btn-attach"
-                disabled={uploading}
-                onClick={() => fileInputRef.current?.click()}
-                title="发送加密图片或文件"
-              >
-                {uploading ? '上传中...' : '📎 附件'}
-              </button>
-              <input
-                placeholder="输入消息（由 matrix-js-sdk Rust Crypto 自动端到端加密）..."
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-              />
-              <button className="btn-primary" type="submit">发送</button>
-            </form>
-          </>
-        ) : (
-          <div className="empty-hint">
-            从左侧选择同事发起加密单聊，或点击「+ 建群」测试 E2EE 群聊
-          </div>
-        )}
-      </main>
+            )}
+            onTogglePin={() => currentRoom && togglePinRoom(currentRoom.roomId)}
+            onToggleMute={() => currentRoom && toggleMuteRoom(currentRoom.roomId)}
+            onToggleDrawer={() => setDrawerOpen((v) => !v)}
+            onSetReplyingTo={(r) => {
+              setEditingEvent(null);
+              setReplyingTo(r);
+            }}
+            onStartEdit={(eventId, body) => {
+              setReplyingTo(null);
+              setEditingEvent({ roomId: currentRoom.roomId, eventId, originalBody: body });
+              setInputText(body);
+            }}
+            onCancelEdit={() => {
+              setEditingEvent(null);
+              setInputText('');
+            }}
+            onRedactMessage={redactMessage}
+            onToggleReaction={toggleReaction}
+            onJumpToMessage={jumpToMessage}
+            onFlushOutbox={flushOutboxForRoom}
+            onRemoveOutboxItem={removeOutboxItem}
+            onRefreshE2eeHint={(rid) => refreshCurrentRoomE2eeHint(client, rid, { force: true })}
+            onInputChange={(val) => {
+              setInputText(val);
+              if (currentRoomId) {
+                setDrafts((prev) => ({ ...prev, [currentRoomId]: val }));
+              }
+            }}
+            onSendMessage={sendMessage}
+            onFileSelected={handleFileSelected}
+            onUploadFileDirect={uploadFileDirect}
+          />
 
-      {/* Right Protocol Log */}
-      <aside className="log-pane">
-        <div className="sec-head">
-          <span>matrix-js-sdk 实时协议与 E2EE 日志</span>
-          <button className="btn-xs" onClick={() => setLogs([])}>清空</button>
+          {drawerOpen && currentRoom && (
+            <RoomDrawer
+              room={currentRoom}
+              me={me}
+              directory={directory}
+              isPinned={pinnedRoomIds.has(currentRoom.roomId)}
+              isMuted={mutedRoomIds.has(currentRoom.roomId)}
+              onTogglePin={() => togglePinRoom(currentRoom.roomId)}
+              onToggleMute={() => toggleMuteRoom(currentRoom.roomId)}
+              onInviteUser={inviteMemberToRoom}
+              onKickUser={kickMember}
+              onClose={() => setDrawerOpen(false)}
+            />
+          )}
         </div>
-        <div className="log-scroll">
-          {logs.map((l) => (
-            <div key={l.id} className="log-row">
-              <span className="log-t">[{l.time}]</span>{' '}
-              <span className={`log-${l.level}`}>{l.msg}</span>
-            </div>
-          ))}
-        </div>
-      </aside>
+      )}
+
+      {settingsOpen && (
+        <SettingsModal
+          me={me}
+          baseUrl={baseUrl}
+          syncState={syncState}
+          backupVersion={backupVersion}
+          backupBusy={backupBusy}
+          notificationsEnabled={notificationsEnabled}
+          logs={logs}
+          onToggleNotifications={async (val) => {
+            const next = await persistNotificationsEnabled(val);
+            setNotificationsEnabled(next);
+          }}
+          onSetupKeyBackup={handleSetupKeyBackup}
+          onOpenRestoreKey={() => {
+            setSettingsOpen(false);
+            setModalMode('restore-key');
+          }}
+          onClearLogs={() => setLogs([])}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+
+      {profileOpen && (
+        <ProfileModal
+          me={me}
+          baseUrl={baseUrl}
+          profile={myProfile}
+          avatarObjectUrl={avatarObjectUrl}
+          onProfileUpdated={(next) => setMyProfile(next)}
+          onLog={addLog}
+          onClose={() => setProfileOpen(false)}
+        />
+      )}
+
+      {searchOpen && (
+        <SearchModal
+          userId={me.userId}
+          rooms={rooms}
+          currentRoomId={currentRoomId}
+          onSelectResult={(roomId, eventId) => {
+            openRoom(roomId);
+            if (eventId) {
+              setTimeout(() => jumpToMessageRef.current?.(eventId), 150);
+            }
+          }}
+          onClose={() => setSearchOpen(false)}
+        />
+      )}
+
+      {createGroupOpen && (
+        <CreateGroupModal
+          directory={directory}
+          onClose={() => setCreateGroupOpen(false)}
+          onConfirm={createEncryptedGroup}
+        />
+      )}
 
       {/* Recovery Key Modal */}
       {modalMode === 'show-key' && (

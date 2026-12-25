@@ -19,37 +19,43 @@ function adminSpaFallbackPlugin() {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), adminSpaFallbackPlugin()],
-  optimizeDeps: {
-    // Critical: do not pre-bundle matrix-sdk-crypto-wasm so its .wasm binary loads cleanly
-    exclude: ['@matrix-org/matrix-sdk-crypto-wasm']
-  },
-  server: {
-    port: 5173,
-    proxy: {
-      '/_matrix': {
-        target: 'http://localhost:8008',
-        changeOrigin: true
-      },
-      '/.well-known': {
-        target: 'http://localhost:8008',
-        changeOrigin: true
-      },
-      '/actuator': {
-        target: 'http://localhost:8008',
-        changeOrigin: true
+export default defineConfig(() => {
+  const isElectron = process.env.BUILD_TARGET === 'electron';
+
+  return {
+    plugins: [react(), ...(isElectron ? [] : [adminSpaFallbackPlugin()])],
+    optimizeDeps: {
+      // Critical: do not pre-bundle matrix-sdk-crypto-wasm so its .wasm binary loads cleanly
+      exclude: ['@matrix-org/matrix-sdk-crypto-wasm']
+    },
+    server: {
+      port: 5173,
+      proxy: {
+        '/_matrix': {
+          target: 'http://localhost:8008',
+          changeOrigin: true
+        },
+        '/.well-known': {
+          target: 'http://localhost:8008',
+          changeOrigin: true
+        },
+        '/actuator': {
+          target: 'http://localhost:8008',
+          changeOrigin: true
+        }
+      }
+    },
+    build: {
+      outDir: isElectron ? '../desktop/renderer' : '../src/main/resources/static',
+      emptyOutDir: true,
+      rollupOptions: {
+        input: isElectron
+          ? { main: resolve(__dirname, 'index.html') }
+          : {
+              main: resolve(__dirname, 'index.html'),
+              admin: resolve(__dirname, 'admin.html')
+            }
       }
     }
-  },
-  build: {
-    outDir: '../src/main/resources/static',
-    emptyOutDir: true,
-    rollupOptions: {
-      input: {
-        main: resolve(__dirname, 'index.html'),
-        admin: resolve(__dirname, 'admin.html')
-      }
-    }
-  }
+  };
 });

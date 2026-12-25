@@ -11,9 +11,9 @@ spring:
     virtual:
       enabled: true
   datasource:
-    url: ${IM_DB_URL:jdbc:postgresql://localhost:5434/matrix_im}
-    username: ${IM_DB_USERNAME:spec}
-    password: ${IM_DB_PASSWORD:123456}
+    url: ${IM_DB_URL:jdbc:postgresql://localhost:15432/postgres}
+    username: ${IM_DB_USERNAME:postgres}
+    password: ${IM_DB_PASSWORD:PG@2026}
     hikari:
       maximum-pool-size: 20
       minimum-idle: 10

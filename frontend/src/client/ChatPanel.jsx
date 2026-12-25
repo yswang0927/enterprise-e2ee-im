@@ -1,0 +1,375 @@
+import React, { useState } from 'react';
+import { Button, Callout, Icon, InputGroup, Intent, NonIdealState, Tag } from '@blueprintjs/core';
+
+export default function ChatPanel({
+  client,
+  me,
+  currentRoom,
+  messages,
+  outboxItems,
+  redactedEventIds,
+  editsByEventId,
+  reactionsByEventId,
+  eventById,
+  fetchedReplyEvents,
+  highlightedEventId,
+  roomE2eeHint,
+  replyingTo,
+  editingEvent,
+  inputText,
+  uploading,
+  fileInputRef,
+  msgEndRef,
+  isPinned,
+  isMuted,
+  drawerOpen,
+  quickReactions,
+  formatFileSize,
+  getReplyToEventId,
+  stripReplyFallback,
+  getEventPreview,
+  renderMediaAttachment,
+  onTogglePin,
+  onToggleMute,
+  onToggleDrawer,
+  onSetReplyingTo,
+  onStartEdit,
+  onCancelEdit,
+  onRedactMessage,
+  onToggleReaction,
+  onJumpToMessage,
+  onFlushOutbox,
+  onRemoveOutboxItem,
+  onRefreshE2eeHint,
+  onInputChange,
+  onSendMessage,
+  onFileSelected,
+  onUploadFileDirect
+}) {
+  const [dragOver, setDragOver] = useState(false);
+
+  const handlePaste = (e) => {
+    const items = e.clipboardData?.items;
+    if (!items || !onUploadFileDirect) return;
+    for (const item of items) {
+      if (item.kind === 'file') {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          void onUploadFileDirect(file);
+          return;
+        }
+      }
+    }
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setDragOver(false);
+    const files = e.dataTransfer?.files;
+    if (!files || files.length === 0 || !onUploadFileDirect) return;
+    for (const file of files) {
+      void onUploadFileDirect(file);
+    }
+  };
+
+  if (!currentRoom) {
+    return (
+      <main className="chat-pane">
+        <NonIdealState
+          icon="lock"
+          title="Enterprise E2EE IM"
+          description="从左侧选择会话开始端到端加密沟通，或前往「通讯录」选择同事发起单聊"
+        />
+      </main>
+    );
+  }
+
+  return (
+    <main
+      className={`chat-pane ${dragOver ? 'wc-drag-over' : ''}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={handleDrop}
+    >
+      <div className="chat-head">
+        <div>
+          <div className="chat-title">
+            {client.isRoomEncrypted(currentRoom.roomId) && (
+              <Icon icon="lock" size={14} intent={Intent.SUCCESS} style={{ marginRight: '6px' }} />
+            )}
+            {currentRoom.name || currentRoom.roomId}
+            {isPinned && (
+              <Tag minimal intent={Intent.PRIMARY} style={{ marginLeft: '8px' }}>置顶</Tag>
+            )}
+            {isMuted && (
+              <Tag minimal style={{ marginLeft: '6px' }}>免打扰</Tag>
+            )}
+          </div>
+          <div className="chat-sub">
+            成员数: {currentRoom.getJoinedMemberCount()} | {currentRoom.roomId}
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+          <Button
+            small
+            minimal
+            icon="pin"
+            intent={isPinned ? Intent.PRIMARY : Intent.NONE}
+            text={isPinned ? '取消置顶' : '置顶'}
+            onClick={onTogglePin}
+          />
+          <Button
+            small
+            minimal
+            icon="notifications-snooze"
+            intent={isMuted ? Intent.WARNING : Intent.NONE}
+            text={isMuted ? '取消免打扰' : '免打扰'}
+            onClick={onToggleMute}
+          />
+          <Button
+            small
+            icon="panel-stats"
+            intent={drawerOpen ? Intent.PRIMARY : Intent.NONE}
+            text="群详情"
+            onClick={onToggleDrawer}
+          />
+        </div>
+      </div>
+
+      <div className="msg-list">
+        {messages.map((ev) => {
+          const evId = ev.getId();
+          const isMine = ev.getSender() === me.userId;
+          const isEncrypted = ev.isEncrypted();
+          const isRedacted = ev.isRedacted?.() || redactedEventIds.has(evId);
+          const isDecryptionFailure = !isRedacted && ev.isDecryptionFailure();
+          const editedContent = !isRedacted ? editsByEventId[evId] : null;
+          const content = editedContent || ev.getContent() || {};
+          const isMedia = !isRedacted && (content.msgtype === 'm.image' || content.msgtype === 'm.file');
+          const reactionMap = reactionsByEventId[evId] || {};
+          const reactionList = Object.values(reactionMap);
+
+          const replyToId = !isRedacted ? getReplyToEventId(ev) : null;
+          const replyTargetEv = replyToId
+            ? (eventById[replyToId] || currentRoom.findEventById?.(replyToId) || fetchedReplyEvents[replyToId] || null)
+            : null;
+          const displayBody = content.body
+            ? (replyToId ? stripReplyFallback(content.body) : content.body)
+            : (ev.getType() === 'm.room.encrypted' ? '[解密中...]' : JSON.stringify(content));
+
+          return (
+            <div
+              key={evId}
+              id={`msg-${evId}`}
+              className={`msg-bubble ${isMine ? 'mine' : ''} ${highlightedEventId === evId ? 'msg-highlight' : ''}`}
+            >
+              <div className="msg-head-row">
+                <div className="msg-sender">{ev.getSender()}</div>
+                {!isRedacted && (
+                  <div className="msg-quick-react">
+                    <Button
+                      small
+                      minimal
+                      icon="undo"
+                      title="回复此消息"
+                      onClick={() =>
+                        onSetReplyingTo({
+                          roomId: currentRoom.roomId,
+                          eventId: evId,
+                          sender: ev.getSender(),
+                          preview: getEventPreview(ev, evId)
+                        })
+                      }
+                    />
+                    {isMine && !isMedia && !isDecryptionFailure && (
+                      <Button
+                        small
+                        minimal
+                        icon="edit"
+                        title="编辑消息"
+                        onClick={() => onStartEdit(evId, displayBody)}
+                      />
+                    )}
+                    {isMine && (
+                      <Button
+                        small
+                        minimal
+                        icon="trash"
+                        intent={Intent.DANGER}
+                        title="撤回消息"
+                        onClick={() => onRedactMessage(evId)}
+                      />
+                    )}
+                    {quickReactions.map((emoji) => {
+                      const myReactEvId = reactionMap[emoji]?.senders?.get(me.userId) || null;
+                      return (
+                        <button
+                          key={emoji}
+                          type="button"
+                          className={`quick-react-btn ${myReactEvId ? 'active' : ''}`}
+                          title={myReactEvId ? `取消 ${emoji}` : `回应 ${emoji}`}
+                          onClick={() => onToggleReaction(evId, emoji, myReactEvId)}
+                        >
+                          {emoji}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {replyToId && (
+                <div
+                  className="reply-quote"
+                  title="点击定位原消息"
+                  onClick={() => onJumpToMessage(replyToId)}
+                >
+                  <div className="reply-quote-sender">
+                    ↩ {replyTargetEv ? replyTargetEv.getSender() : '原消息'}
+                  </div>
+                  <div className="reply-quote-body">
+                    {getEventPreview(replyTargetEv, replyToId)}
+                  </div>
+                </div>
+              )}
+
+              {isRedacted ? (
+                <div className="msg-text msg-redacted">[该消息已被撤回]</div>
+              ) : isDecryptionFailure ? (
+                <div className="msg-text">[正在等待或无法解密该 Megolm 消息]</div>
+              ) : isMedia ? (
+                renderMediaAttachment(content)
+              ) : (
+                <div className="msg-text">
+                  {displayBody}
+                  {editedContent && <span className="msg-edited"> (已编辑)</span>}
+                </div>
+              )}
+
+              {!isRedacted && reactionList.length > 0 && (
+                <div className="msg-reactions">
+                  {reactionList.map((r) => {
+                    const senders = Array.from(r.senders.keys());
+                    const myReactEvId = r.senders.get(me.userId) || null;
+                    return (
+                      <button
+                        key={r.key}
+                        type="button"
+                        className={`reaction-pill ${myReactEvId ? 'active' : ''}`}
+                        title={`${senders.join(', ')}${myReactEvId ? ' (点击取消)' : ' (点击+1)'}`}
+                        onClick={() => onToggleReaction(evId, r.key, myReactEvId)}
+                      >
+                        <span>{r.key}</span>
+                        <span className="reaction-count">{senders.length}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className={`msg-tag ${isDecryptionFailure ? 'warn' : ''}`}>
+                {isRedacted
+                  ? 'Redacted'
+                  : isEncrypted
+                    ? (isDecryptionFailure ? '⚠ Megolm Decryption Failed' : '🔒 E2EE Megolm Verified')
+                    : 'Plaintext'}
+              </div>
+            </div>
+          );
+        })}
+
+        {outboxItems.map((item) => (
+          <div key={item.id} className="msg-bubble mine outbox-bubble">
+            <div className="msg-sender">{me.userId} (本地暂存 Outbox)</div>
+            {item.replyTo && (
+              <div className="reply-quote">
+                <div className="reply-quote-sender">↩ {item.replyTo.sender}</div>
+                <div className="reply-quote-body">{item.replyTo.preview}</div>
+              </div>
+            )}
+            <div className="msg-text">
+              {item.kind === 'file'
+                ? `📎 [待加密附件] ${item.fileName} (${formatFileSize(item.fileSize)})`
+                : item.text}
+            </div>
+            <div className="outbox-footer">
+              <span className="msg-tag warn">⏳ {item.reason}</span>
+              <div className="outbox-actions">
+                <Button small text="重试" onClick={() => onFlushOutbox(currentRoom.roomId)} />
+                <Button small intent={Intent.DANGER} text="取消" onClick={() => onRemoveOutboxItem(currentRoom.roomId, item.id)} />
+              </div>
+            </div>
+          </div>
+        ))}
+        <div ref={msgEndRef} />
+      </div>
+
+      {roomE2eeHint && (
+        <Callout
+          intent={roomE2eeHint.type === 'warn' ? Intent.WARNING : Intent.PRIMARY}
+          icon={roomE2eeHint.type === 'warn' ? 'warning-sign' : 'info-sign'}
+          className="wc-e2ee-callout"
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '12px' }}>
+              {roomE2eeHint.type === 'warn'
+                ? roomE2eeHint.text
+                : `${roomE2eeHint.text}；此时发送的消息将暂存在本机 Outbox，待对方首次登录激活后自动端到端加密发出。`}
+            </span>
+            <Button small text="刷新检测" onClick={() => onRefreshE2eeHint(currentRoom.roomId)} />
+          </div>
+        </Callout>
+      )}
+
+      {editingEvent && editingEvent.roomId === currentRoom.roomId && (
+        <div className="reply-composer-bar">
+          <div className="reply-composer-info">
+            <span className="reply-composer-label">✎ 正在编辑消息</span>
+          </div>
+          <Button small minimal icon="cross" text="取消编辑" onClick={onCancelEdit} />
+        </div>
+      )}
+
+      {!editingEvent && replyingTo && replyingTo.roomId === currentRoom.roomId && (
+        <div className="reply-composer-bar">
+          <div className="reply-composer-info">
+            <span className="reply-composer-label">↩ 回复 {replyingTo.sender}：</span>
+            <span className="reply-composer-preview">{replyingTo.preview}</span>
+          </div>
+          <Button small minimal icon="cross" onClick={() => onSetReplyingTo(null)} />
+        </div>
+      )}
+
+      <form className="composer" onSubmit={onSendMessage}>
+        <input
+          ref={fileInputRef}
+          type="file"
+          style={{ display: 'none' }}
+          onChange={onFileSelected}
+        />
+        <Button
+          icon="paperclip"
+          disabled={uploading}
+          loading={uploading}
+          text="附件"
+          onClick={() => fileInputRef.current?.click()}
+          title="发送加密图片或文件（支持 Ctrl+V 粘贴截图或拖拽文件）"
+        />
+        <div style={{ flex: 1 }}>
+          <InputGroup
+            fill
+            placeholder="输入消息（支持 Ctrl+V 粘贴截图 / 拖拽文件发送）..."
+            value={inputText}
+            onChange={(e) => onInputChange(e.target.value)}
+            onPaste={handlePaste}
+          />
+        </div>
+        <Button intent={Intent.PRIMARY} type="submit" icon="send-message" text={editingEvent ? '保存' : '发送'} />
+      </form>
+    </main>
+  );
+}

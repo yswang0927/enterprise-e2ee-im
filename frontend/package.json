@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:electron": "BUILD_TARGET=electron vite build",
+    "build:renderer": "BUILD_TARGET=electron vite build",
     "preview": "vite preview"
   },
   "dependencies": {

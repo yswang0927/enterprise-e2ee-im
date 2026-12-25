@@ -1,0 +1,246 @@
+const SESSIONS_STORAGE_KEY = 'im_matrix_sessions_v1';
+const NOTIFY_STORAGE_KEY = 'im_matrix_notify_v1';
+const BASE_TITLE = 'Enterprise E2EE IM';
+
+function getDesktopApi() {
+  if (typeof window !== 'undefined' && window.enterpriseDesktop?.isDesktop) {
+    return window.enterpriseDesktop;
+  }
+  return null;
+}
+
+export function isDesktop() {
+  return Boolean(getDesktopApi());
+}
+
+export function getInitialBaseUrl() {
+  if (isDesktop()) {
+    return 'http://localhost:8008';
+  }
+  return typeof window !== 'undefined' ? window.location.origin : 'http://localhost:8008';
+}
+
+export async function getPlatformConfig() {
+  const api = getDesktopApi();
+  if (!api) {
+    let webNotify = true;
+    try {
+      webNotify = localStorage.getItem(NOTIFY_STORAGE_KEY) !== '0';
+    } catch (_) {}
+    return {
+      homeserverUrl: getInitialBaseUrl(),
+      notificationsEnabled: webNotify,
+      safeStorageAvailable: false
+    };
+  }
+  return api.getConfig();
+}
+
+export async function persistHomeserverUrl(url) {
+  const api = getDesktopApi();
+  if (api) {
+    return api.setHomeserverUrl(url);
+  }
+  return url;
+}
+
+export async function setNotificationsEnabled(enabled) {
+  const val = Boolean(enabled);
+  const api = getDesktopApi();
+  if (api) {
+    return api.setNotificationsEnabled(val);
+  }
+  try {
+    localStorage.setItem(NOTIFY_STORAGE_KEY, val ? '1' : '0');
+  } catch (_) {}
+  if (val && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
+  return val;
+}
+
+export function requestNotificationPermission() {
+  if (isDesktop()) return;
+  if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
+}
+
+function loadFromLocalStorage() {
+  try {
+    const raw = localStorage.getItem(SESSIONS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveToLocalStorage(sessionsObj) {
+  try {
+    if (sessionsObj && Object.keys(sessionsObj).length > 0) {
+      localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessionsObj));
+    } else {
+      localStorage.removeItem(SESSIONS_STORAGE_KEY);
+    }
+  } catch (_) {
+    // ignore storage errors
+  }
+}
+
+export async function loadSessionsFromBridge() {
+  const api = getDesktopApi();
+  if (!api) {
+    return loadFromLocalStorage();
+  }
+  const res = await api.loadSessions();
+  if (res?.ok) {
+    return res.sessions && typeof res.sessions === 'object' ? res.sessions : {};
+  }
+  return loadFromLocalStorage();
+}
+
+export async function saveSessionsToBridge(sessionsObj) {
+  const api = getDesktopApi();
+  if (!api) {
+    saveToLocalStorage(sessionsObj);
+    return;
+  }
+  const res = await api.saveSessions(sessionsObj);
+  if (res?.ok) {
+    try {
+      localStorage.removeItem(SESSIONS_STORAGE_KEY);
+    } catch (_) {}
+  } else {
+    saveToLocalStorage(sessionsObj);
+  }
+}
+
+export function setBadgeCount(count) {
+  const safeCount = Math.max(0, Number(count) || 0);
+  const api = getDesktopApi();
+  if (api) {
+    api.setBadgeCount(safeCount);
+  }
+  if (typeof document !== 'undefined') {
+    document.title = safeCount > 0 ? `(${safeCount}) ${BASE_TITLE}` : BASE_TITLE;
+  }
+}
+
+const webNotifyListeners = new Set();
+
+export function showDesktopNotification({ title, body, roomId, eventId }) {
+  const api = getDesktopApi();
+  if (api) {
+    api.showNotification({ title, body, roomId, eventId });
+    return;
+  }
+  try {
+    if (localStorage.getItem(NOTIFY_STORAGE_KEY) === '0') return;
+  } catch (_) {}
+  if (
+    typeof window !== 'undefined' &&
+    'Notification' in window &&
+    Notification.permission === 'granted' &&
+    document.hidden
+  ) {
+    const n = new Notification(title, { body });
+    n.onclick = () => {
+      window.focus();
+      for (const cb of webNotifyListeners) {
+        cb({ roomId, eventId });
+      }
+    };
+  }
+}
+
+export function onNotificationClick(callback) {
+  const api = getDesktopApi();
+  if (api) {
+    return api.onNotificationClick(callback);
+  }
+  if (typeof callback !== 'function') return () => {};
+  webNotifyListeners.add(callback);
+  return () => webNotifyListeners.delete(callback);
+}
+
+export async function openDecryptedFile({ fileName, data }) {
+  const api = getDesktopApi();
+  if (api) {
+    return api.openDecryptedFile({ fileName, data });
+  }
+  const blob = new Blob([data]);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName || 'attachment.bin';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return null;
+}
+
+// ==================== Local Decrypted Message Search (SQLite FTS5 on Desktop) ====================
+
+export async function indexSearchMessages(userId, items) {
+  const api = getDesktopApi();
+  if (!api || !userId || !items?.length) return 0;
+  return api.searchIndexUpsert(userId, items);
+}
+
+export async function removeSearchIndexMessage(userId, eventId) {
+  const api = getDesktopApi();
+  if (!api || !userId || !eventId) return;
+  await api.searchIndexRemove(userId, eventId);
+}
+
+export async function clearSearchIndex(userId) {
+  const api = getDesktopApi();
+  if (!api || !userId) return;
+  await api.searchIndexClear(userId);
+}
+
+export async function querySearchMessages(userId, { query, roomId = null, limit = 50, fallbackRooms = [] } = {}) {
+  const q = String(query || '').trim();
+  if (!q) return [];
+
+  const api = getDesktopApi();
+  if (api && userId) {
+    return api.searchIndexQuery(userId, { query: q, roomId, limit });
+  }
+
+  // Web fallback: search across in-memory decrypted room timelines
+  const lower = q.toLowerCase();
+  const hits = [];
+  for (const r of fallbackRooms) {
+    if (roomId && r.roomId !== roomId) continue;
+    const roomName = r.name || r.roomId;
+    const events = r.getLiveTimeline?.()?.getEvents?.() || [];
+    for (const ev of events) {
+      const t = ev.getType();
+      if (t !== 'm.room.message' && t !== 'm.room.encrypted') continue;
+      if (ev.isRedacted?.() || ev.isDecryptionFailure?.()) continue;
+      const body = ev.getContent?.()?.body;
+      if (!body || typeof body !== 'string') continue;
+      const sender = ev.getSender() || '';
+      if (
+        body.toLowerCase().includes(lower) ||
+        sender.toLowerCase().includes(lower) ||
+        roomName.toLowerCase().includes(lower)
+      ) {
+        hits.push({
+          eventId: ev.getId(),
+          roomId: r.roomId,
+          roomName,
+          sender,
+          ts: ev.getTs?.() || 0,
+          body
+        });
+      }
+    }
+  }
+  hits.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  return hits.slice(0, limit);
+}

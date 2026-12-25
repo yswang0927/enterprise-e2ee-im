@@ -957,13 +957,13 @@ public class AuthService {
 
     public Map<String, Object> searchUsers(String term, int limit) {
         String like = "%" + (term == null ? "" : term.trim().toLowerCase()) + "%";
-        int safeLimit = Math.min(Math.max(limit, 1), 100);
+        int safeLimit = Math.min(Math.max(limit, 1), 500);
         List<Map<String, Object>> results = jdbc.query("""
-                SELECT user_id, display_name, avatar_url
+                SELECT user_id, display_name, avatar_url, department
                 FROM im_users
                 WHERE disabled = FALSE
                   AND (LOWER(user_id) LIKE ? OR LOWER(display_name) LIKE ? OR LOWER(COALESCE(department, '')) LIKE ?)
-                ORDER BY username ASC
+                ORDER BY COALESCE(department, 'zzz') ASC, username ASC
                 LIMIT ?
                 """,
                 (rs, rn) -> {
@@ -971,6 +971,7 @@ public class AuthService {
                     item.put("user_id", rs.getString("user_id"));
                     item.put("display_name", rs.getString("display_name"));
                     item.put("avatar_url", rs.getString("avatar_url"));
+                    item.put("department", rs.getString("department"));
                     return item;
                 },
                 like, like, like, safeLimit

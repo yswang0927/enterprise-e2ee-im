@@ -1,0 +1,25 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('enterpriseDesktop', {
+  isDesktop: true,
+  platform: process.platform,
+  getConfig: () => ipcRenderer.invoke('desktop:get-config'),
+  setHomeserverUrl: (url) => ipcRenderer.invoke('desktop:set-homeserver-url', url),
+  setNotificationsEnabled: (enabled) => ipcRenderer.invoke('desktop:set-notifications-enabled', enabled),
+  loadSessions: () => ipcRenderer.invoke('desktop:load-sessions'),
+  saveSessions: (sessionsObj) => ipcRenderer.invoke('desktop:save-sessions', sessionsObj),
+  setBadgeCount: (count) => ipcRenderer.send('desktop:set-badge-count', count),
+  showNotification: (payload) => ipcRenderer.send('desktop:show-notification', payload),
+  onNotificationClick: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, data) => callback(data);
+    ipcRenderer.on('desktop:notification-click', listener);
+    return () => ipcRenderer.removeListener('desktop:notification-click', listener);
+  },
+  openExternal: (url) => ipcRenderer.invoke('desktop:open-external', url),
+  openDecryptedFile: (payload) => ipcRenderer.invoke('desktop:open-decrypted-file', payload),
+  searchIndexUpsert: (userId, items) => ipcRenderer.invoke('desktop:search-index-upsert', { userId, items }),
+  searchIndexRemove: (userId, eventId) => ipcRenderer.invoke('desktop:search-index-remove', { userId, eventId }),
+  searchIndexQuery: (userId, options) => ipcRenderer.invoke('desktop:search-index-query', { userId, ...options }),
+  searchIndexClear: (userId) => ipcRenderer.invoke('desktop:search-index-clear', { userId })
+});

@@ -1,0 +1,424 @@
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  Notification,
+  Tray,
+  ipcMain,
+  nativeImage,
+  protocol,
+  safeStorage,
+  shell
+} = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { LocalSearchDb } = require('./searchDb');
+
+const APP_SCHEME = 'app';
+const APP_HOST = 'enterprise-im';
+const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
+const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL || '';
+const DEFAULT_HOMESERVER_URL = process.env.ENTERPRISE_IM_SERVER_URL || 'http://localhost:8008';
+
+const RENDERER_DIR = path.join(__dirname, 'renderer');
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf'
+};
+
+// 16x16 minimal PNG fallback icon for tray when desktop/build/tray.png is absent
+const FALLBACK_TRAY_PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAQAAAC1+jfqAAAAQklEQVR42mP8z8AARQxgwEhUABZgJCoACzASFYAFGIkKwAKMRAVgAUaiArAAI1EBWICRqAAswEhUABZgJCoAAQAA//8DAPsABQG5pN+sAAAAAElFTkSuQmCC';
+
+// Must be called before app.whenReady() so WebCrypto, WASM and IndexedDB share a stable Secure Context origin
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: APP_SCHEME,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true
+    }
+  }
+]);
+
+let mainWindow = null;
+let tray = null;
+let isQuitting = false;
+let searchDb = null;
+
+function getSearchDb() {
+  if (!searchDb) {
+    searchDb = new LocalSearchDb(app.getPath('userData'));
+  }
+  return searchDb;
+}
+
+function getConfigPath() {
+  return path.join(app.getPath('userData'), 'config.json');
+}
+
+function getSessionsPath() {
+  return path.join(app.getPath('userData'), 'sessions.enc');
+}
+
+function getDecryptedTempDir() {
+  return path.join(app.getPath('temp'), 'enterprise-im-decrypted');
+}
+
+function readConfig() {
+  try {
+    const raw = fs.readFileSync(getConfigPath(), 'utf8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function writeConfig(next) {
+  try {
+    fs.mkdirSync(app.getPath('userData'), { recursive: true });
+    fs.writeFileSync(getConfigPath(), JSON.stringify(next, null, 2), 'utf8');
+  } catch (err) {
+    console.error('Failed to write desktop config:', err);
+  }
+}
+
+function cleanupDecryptedTempDir() {
+  try {
+    fs.rmSync(getDecryptedTempDir(), { recursive: true, force: true });
+  } catch (_) {
+    // Best-effort cleanup
+  }
+}
+
+function isAllowedExternalUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch (_) {
+    return false;
+  }
+}
+
+function registerAppProtocol() {
+  protocol.handle(APP_SCHEME, async (request) => {
+    try {
+      const reqUrl = new URL(request.url);
+      let relPath = decodeURIComponent(reqUrl.pathname || '/');
+      if (relPath === '/' || relPath === '') {
+        relPath = '/index.html';
+      }
+      const normalized = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
+      let filePath = path.join(RENDERER_DIR, normalized);
+
+      if (!filePath.startsWith(RENDERER_DIR)) {
+        return new Response('Forbidden', { status: 403 });
+      }
+      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        // SPA fallback to index.html
+        filePath = path.join(RENDERER_DIR, 'index.html');
+      }
+
+      const ext = path.extname(filePath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      const data = await fs.promises.readFile(filePath);
+      return new Response(data, {
+        status: 200,
+        headers: { 'Content-Type': contentType }
+      });
+    } catch (err) {
+      console.error('app:// protocol error:', err);
+      return new Response('Not Found', { status: 404 });
+    }
+  });
+}
+
+function createTrayIcon() {
+  const customPath = path.join(__dirname, 'build', 'tray.png');
+  if (fs.existsSync(customPath)) {
+    const img = nativeImage.createFromPath(customPath);
+    if (!img.isEmpty()) return img;
+  }
+  return nativeImage.createFromDataURL(`data:image/png;base64,${FALLBACK_TRAY_PNG_BASE64}`);
+}
+
+function setupTray() {
+  if (tray) return;
+  tray = new Tray(createTrayIcon());
+  tray.setToolTip('Enterprise E2EE IM');
+
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: '显示主窗口',
+      click: () => showMainWindow()
+    },
+    { type: 'separator' },
+    {
+      label: '退出',
+      click: () => {
+        isQuitting = true;
+        app.quit();
+      }
+    }
+  ]);
+
+  tray.setContextMenu(contextMenu);
+  tray.on('click', () => showMainWindow());
+}
+
+function showMainWindow() {
+  if (!mainWindow) {
+    createMainWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function createMainWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    minWidth: 900,
+    minHeight: 620,
+    title: 'Enterprise E2EE IM',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  // Never allow untrusted popups or in-app navigation to external websites
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAllowedExternalUrl(url)) {
+      shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const allowedOrigin = DEV_SERVER_URL ? new URL(DEV_SERVER_URL).origin : APP_ORIGIN;
+    try {
+      if (new URL(url).origin !== allowedOrigin) {
+        event.preventDefault();
+        if (isAllowedExternalUrl(url)) {
+          shell.openExternal(url);
+        }
+      }
+    } catch (_) {
+      event.preventDefault();
+    }
+  });
+
+  mainWindow.on('close', (event) => {
+    if (!isQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
+
+  mainWindow.on('focus', () => {
+    mainWindow.flashFrame(false);
+  });
+
+  if (DEV_SERVER_URL) {
+    mainWindow.loadURL(DEV_SERVER_URL);
+  } else {
+    mainWindow.loadURL(`${APP_ORIGIN}/index.html`);
+  }
+}
+
+function registerIpcHandlers() {
+  ipcMain.handle('desktop:get-config', () => {
+    const cfg = readConfig();
+    return {
+      homeserverUrl: cfg.homeserverUrl || DEFAULT_HOMESERVER_URL,
+      notificationsEnabled: cfg.notificationsEnabled !== false,
+      safeStorageAvailable: safeStorage.isEncryptionAvailable()
+    };
+  });
+
+  ipcMain.handle('desktop:set-notifications-enabled', (_event, enabled) => {
+    const cfg = readConfig();
+    cfg.notificationsEnabled = Boolean(enabled);
+    writeConfig(cfg);
+    return cfg.notificationsEnabled;
+  });
+
+  ipcMain.handle('desktop:set-homeserver-url', (_event, url) => {
+    const clean = typeof url === 'string' ? url.trim().replace(/\/$/, '') : '';
+    const cfg = readConfig();
+    cfg.homeserverUrl = clean || DEFAULT_HOMESERVER_URL;
+    writeConfig(cfg);
+    return cfg.homeserverUrl;
+  });
+
+  ipcMain.handle('desktop:load-sessions', () => {
+    try {
+      const file = getSessionsPath();
+      if (!fs.existsSync(file)) {
+        return { ok: true, sessions: null };
+      }
+      const raw = fs.readFileSync(file);
+      if (safeStorage.isEncryptionAvailable()) {
+        const plain = safeStorage.decryptString(raw);
+        return { ok: true, sessions: JSON.parse(plain) };
+      }
+      return { ok: false, reason: 'safeStorage unavailable', sessions: null };
+    } catch (err) {
+      console.error('Failed to load encrypted sessions:', err);
+      return { ok: false, reason: err.message, sessions: null };
+    }
+  });
+
+  ipcMain.handle('desktop:save-sessions', (_event, sessionsObj) => {
+    try {
+      if (!safeStorage.isEncryptionAvailable()) {
+        return { ok: false, reason: 'safeStorage unavailable' };
+      }
+      const file = getSessionsPath();
+      if (!sessionsObj || Object.keys(sessionsObj).length === 0) {
+        if (fs.existsSync(file)) fs.unlinkSync(file);
+        return { ok: true };
+      }
+      fs.mkdirSync(app.getPath('userData'), { recursive: true });
+      const encrypted = safeStorage.encryptString(JSON.stringify(sessionsObj));
+      fs.writeFileSync(file, encrypted);
+      return { ok: true };
+    } catch (err) {
+      console.error('Failed to save encrypted sessions:', err);
+      return { ok: false, reason: err.message };
+    }
+  });
+
+  ipcMain.on('desktop:set-badge-count', (_event, count) => {
+    const safeCount = Math.max(0, Number(count) || 0);
+    if (typeof app.setBadgeCount === 'function') {
+      app.setBadgeCount(safeCount);
+    }
+  });
+
+  ipcMain.on('desktop:show-notification', (_event, payload) => {
+    const cfg = readConfig();
+    if (cfg.notificationsEnabled === false) return;
+    if (!Notification.isSupported()) return;
+    const title = String(payload?.title || 'Enterprise E2EE IM');
+    const body = String(payload?.body || '');
+    const roomId = payload?.roomId || null;
+    const eventId = payload?.eventId || null;
+
+    if (mainWindow && !mainWindow.isFocused()) {
+      mainWindow.flashFrame(true);
+    }
+
+    const n = new Notification({ title, body });
+    n.on('click', () => {
+      showMainWindow();
+      if (roomId && mainWindow) {
+        mainWindow.webContents.send('desktop:notification-click', { roomId, eventId });
+      }
+    });
+    n.show();
+  });
+
+  ipcMain.handle('desktop:search-index-upsert', (_event, { userId, items }) => {
+    return getSearchDb().upsertMessages(userId, items);
+  });
+
+  ipcMain.handle('desktop:search-index-remove', (_event, { userId, eventId }) => {
+    getSearchDb().removeMessage(userId, eventId);
+    return true;
+  });
+
+  ipcMain.handle('desktop:search-index-query', (_event, { userId, query, roomId, limit }) => {
+    return getSearchDb().searchMessages(userId, { query, roomId, limit });
+  });
+
+  ipcMain.handle('desktop:search-index-clear', (_event, { userId }) => {
+    getSearchDb().clearUser(userId);
+    return true;
+  });
+
+  ipcMain.handle('desktop:open-external', (_event, url) => {
+    if (isAllowedExternalUrl(url)) {
+      return shell.openExternal(url);
+    }
+    return false;
+  });
+
+  ipcMain.handle('desktop:open-decrypted-file', async (_event, payload) => {
+    const rawName = String(payload?.fileName || 'attachment.bin');
+    const safeName = path.basename(rawName).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || 'attachment.bin';
+    const bytes = payload?.data;
+    if (!bytes) {
+      throw new Error('Missing decrypted file data');
+    }
+    const dir = getDecryptedTempDir();
+    fs.mkdirSync(dir, { recursive: true });
+    const targetPath = path.join(dir, `${Date.now()}-${safeName}`);
+    await fs.promises.writeFile(targetPath, Buffer.from(bytes));
+    const errMsg = await shell.openPath(targetPath);
+    if (errMsg) {
+      throw new Error(errMsg);
+    }
+    return targetPath;
+  });
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    showMainWindow();
+  });
+
+  app.whenReady().then(() => {
+    if (!DEV_SERVER_URL) {
+      registerAppProtocol();
+    }
+    registerIpcHandlers();
+    setupTray();
+    createMainWindow();
+
+    app.on('activate', () => {
+      showMainWindow();
+    });
+  });
+
+  app.on('before-quit', () => {
+    isQuitting = true;
+    cleanupDecryptedTempDir();
+    if (searchDb) {
+      searchDb.closeAll();
+    }
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin' && isQuitting) {
+      app.quit();
+    }
+  });
+}
