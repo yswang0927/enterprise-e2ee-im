@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: matrix-im-pg16
+    environment:
+      POSTGRES_DB: matrix_im
+      POSTGRES_USER: im_user
+      POSTGRES_PASSWORD: im_password
+    ports:
+      - "5434:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U im_user -d matrix_im"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Optional full-stack cluster profile: docker compose --profile cluster up -d --build
+  matrix-node-1:
+    profiles: ["cluster"]
+    build: .
+    container_name: matrix-im-node-1
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      IM_DB_URL: jdbc:postgresql://postgres:5432/matrix_im
+      IM_DB_USERNAME: im_user
+      IM_DB_PASSWORD: im_password
+      MATRIX_CLUSTER_MODE: hazelcast
+      MATRIX_CLUSTER_PORT: 5701
+      MATRIX_CLUSTER_MEMBERS_0: matrix-node-1:5701
+      MATRIX_CLUSTER_MEMBERS_1: matrix-node-2:5701
+      MATRIX_MEDIA_DIR: /app/data/media
+    ports:
+      - "8008:8008"
+    volumes:
+      - media_data:/app/data/media
+
+  matrix-node-2:
+    profiles: ["cluster"]
+    build: .
+    container_name: matrix-im-node-2
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      IM_DB_URL: jdbc:postgresql://postgres:5432/matrix_im
+      IM_DB_USERNAME: im_user
+      IM_DB_PASSWORD: im_password
+      MATRIX_CLUSTER_MODE: hazelcast
+      MATRIX_CLUSTER_PORT: 5701
+      MATRIX_CLUSTER_MEMBERS_0: matrix-node-1:5701
+      MATRIX_CLUSTER_MEMBERS_1: matrix-node-2:5701
+      MATRIX_MEDIA_DIR: /app/data/media
+    ports:
+      - "8009:8008"
+    volumes:
+      - media_data:/app/data/media
+
+volumes:
+  pg_data:
+  media_data:

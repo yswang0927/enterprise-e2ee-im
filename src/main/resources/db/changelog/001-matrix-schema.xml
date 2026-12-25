@@ -1,0 +1,621 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <changeSet id="001-global-seq" author="enterprise-im">
+        <createSequence sequenceName="im_global_seq" startValue="1" incrementBy="1" />
+    </changeSet>
+
+    <changeSet id="002-users-and-auth" author="enterprise-im">
+        <createTable tableName="im_users">
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="username" type="VARCHAR(64)">
+                <constraints unique="true" nullable="false"/>
+            </column>
+            <column name="display_name" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="department" type="VARCHAR(128)"/>
+            <column name="avatar_url" type="VARCHAR(512)"/>
+            <column name="password_hash" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="role" type="VARCHAR(32)" defaultValue="USER">
+                <constraints nullable="false"/>
+            </column>
+            <column name="disabled" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="password_updated_at" type="BIGINT"/>
+        </createTable>
+
+        <createTable tableName="im_devices">
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="device_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="display_name" type="VARCHAR(128)"/>
+            <column name="device_keys_json" type="TEXT"/>
+            <column name="last_seen_ts" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="im_devices" columnNames="user_id, device_id" constraintName="pk_im_devices"/>
+
+        <createTable tableName="im_access_tokens">
+            <column name="token" type="VARCHAR(256)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="device_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expires_at" type="BIGINT"/>
+        </createTable>
+        <createIndex tableName="im_access_tokens" indexName="idx_im_tokens_user_device">
+            <column name="user_id"/>
+            <column name="device_id"/>
+        </createIndex>
+        <createIndex tableName="im_access_tokens" indexName="idx_im_tokens_expires">
+            <column name="expires_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="003-e2ee-keys" author="enterprise-im">
+        <createTable tableName="im_one_time_keys">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="device_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="algorithm" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="key_id" type="VARCHAR(256)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="key_json" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="claimed" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Track OTK claim timestamp for scheduled cleanup -->
+            <column name="claimed_at" type="BIGINT"/>
+        </createTable>
+        <addUniqueConstraint tableName="im_one_time_keys"
+                             columnNames="user_id, device_id, key_id"
+                             constraintName="uq_im_otk_device_key"/>
+        <createIndex tableName="im_one_time_keys" indexName="idx_im_otk_lookup">
+            <column name="user_id"/>
+            <column name="device_id"/>
+            <column name="algorithm"/>
+            <column name="claimed"/>
+        </createIndex>
+        <createIndex tableName="im_one_time_keys" indexName="idx_im_otk_claimed_at">
+            <column name="claimed"/>
+            <column name="claimed_at"/>
+        </createIndex>
+
+        <createTable tableName="im_fallback_keys">
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="device_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="algorithm" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="key_id" type="VARCHAR(256)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="key_json" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="used" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="im_fallback_keys"
+                       columnNames="user_id, device_id, algorithm"
+                       constraintName="pk_im_fallback_keys"/>
+
+        <createTable tableName="im_cross_signing_keys">
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="key_type" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="key_json" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="im_cross_signing_keys"
+                       columnNames="user_id, key_type"
+                       constraintName="pk_im_cross_signing"/>
+
+        <createTable tableName="im_device_list_changes">
+            <column name="stream_id" type="BIGINT">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="BIGINT"/>
+        </createTable>
+        <createIndex tableName="im_device_list_changes" indexName="idx_im_dlc_user">
+            <column name="user_id"/>
+            <column name="stream_id"/>
+        </createIndex>
+        <createIndex tableName="im_device_list_changes" indexName="idx_im_dlc_created">
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="004-rooms-events-todevice" author="enterprise-im">
+        <createTable tableName="im_rooms">
+            <column name="room_id" type="VARCHAR(128)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="creator" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_direct" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="dm_pair_key" type="VARCHAR(256)" />
+            <column name="created_at" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex tableName="im_rooms" indexName="uk_im_rooms_dm_pair" unique="true">
+            <column name="dm_pair_key"/>
+        </createIndex>
+
+        <createTable tableName="im_room_members">
+            <column name="room_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="membership" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_stream_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="forgotten" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="im_room_members"
+                       columnNames="room_id, user_id"
+                       constraintName="pk_im_room_members"/>
+        <createIndex tableName="im_room_members" indexName="idx_im_room_members_user">
+            <column name="user_id"/>
+            <column name="membership"/>
+        </createIndex>
+        <createIndex tableName="im_room_members" indexName="idx_im_room_members_room_mem">
+            <column name="room_id"/>
+            <column name="membership"/>
+        </createIndex>
+
+        <createTable tableName="im_events">
+            <column name="stream_id" type="BIGINT">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="event_id" type="VARCHAR(128)">
+                <constraints unique="true" nullable="false"/>
+            </column>
+            <column name="room_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sender" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="event_type" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="state_key" type="VARCHAR(256)"/>
+            <column name="content_json" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="origin_server_ts" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="txn_id" type="VARCHAR(128)"/>
+            <column name="redacts" type="VARCHAR(128)"/>
+            <column name="redacted_by_event_id" type="VARCHAR(128)"/>
+            <column name="redacted_by_json" type="TEXT"/>
+            <column name="relates_to_event_id" type="VARCHAR(128)"/>
+            <column name="rel_type" type="VARCHAR(64)"/>
+        </createTable>
+        <createIndex tableName="im_events" indexName="idx_im_events_room_stream">
+            <column name="room_id"/>
+            <column name="stream_id"/>
+        </createIndex>
+        <createIndex tableName="im_events" indexName="idx_im_events_room_state">
+            <column name="room_id"/>
+            <column name="event_type"/>
+            <column name="state_key"/>
+        </createIndex>
+        <createIndex tableName="im_events" indexName="idx_im_events_txn">
+            <column name="room_id"/>
+            <column name="sender"/>
+            <column name="txn_id"/>
+        </createIndex>
+        <createIndex tableName="im_events" indexName="idx_im_events_relates">
+            <column name="room_id"/>
+            <column name="relates_to_event_id"/>
+            <column name="stream_id"/>
+        </createIndex>
+        <!-- Composite indexes to accelerate /sync batch queries -->
+        <createIndex tableName="im_events" indexName="idx_im_events_unread">
+            <column name="room_id"/>
+            <column name="stream_id"/>
+            <column name="event_type"/>
+        </createIndex>
+        <!-- Support index on im_events for fast archive candidate scanning -->
+        <createIndex tableName="im_events" indexName="idx_im_events_origin_ts">
+            <column name="origin_server_ts"/>
+            <column name="stream_id"/>
+        </createIndex>
+
+        <createTable tableName="im_to_device_messages">
+            <column name="stream_id" type="BIGINT">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="target_user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_device_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sender_user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="event_type" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content_json" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="BIGINT"/>
+        </createTable>
+        <createIndex tableName="im_to_device_messages" indexName="idx_im_todevice_target">
+            <column name="target_user_id"/>
+            <column name="target_device_id"/>
+            <column name="stream_id"/>
+        </createIndex>
+        <createIndex tableName="im_to_device_messages" indexName="idx_im_todevice_created">
+            <column name="created_at"/>
+        </createIndex>
+
+        <createTable tableName="im_account_data">
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="room_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="data_type" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content_json" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="stream_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="im_account_data"
+                       columnNames="user_id, room_id, data_type"
+                       constraintName="pk_im_account_data"/>
+        <!-- Account data indexes for /sync performance -->
+        <createIndex tableName="im_account_data" indexName="idx_im_account_data_stream">
+            <column name="stream_id"/>
+        </createIndex>
+        <createIndex tableName="im_account_data" indexName="idx_im_account_data_user_room">
+            <column name="user_id"/>
+            <column name="room_id"/>
+            <column name="stream_id"/>
+        </createIndex>
+
+        <createTable tableName="im_media">
+            <column name="media_id" type="VARCHAR(64)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content_type" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="file_name" type="VARCHAR(256)"/>
+            <column name="file_size" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="room_id" type="VARCHAR(128)"/>
+            <column name="created_at" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="im_media" indexName="idx_im_media_user">
+            <column name="user_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="005-room-key-backup" author="enterprise-im">
+        <createTable tableName="im_room_key_backup_versions">
+            <column name="version" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="algorithm" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="auth_data_json" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="etag" type="BIGINT" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="im_room_key_backup_versions" indexName="idx_im_rkbv_user">
+            <column name="user_id"/>
+            <column name="deleted"/>
+            <column name="version"/>
+        </createIndex>
+
+        <createTable tableName="im_room_key_backups">
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="version" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="room_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="session_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="first_message_index" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="forwarded_count" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_verified" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="session_data_json" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="im_room_key_backups"
+                       columnNames="user_id, version, room_id, session_id"
+                       constraintName="pk_im_room_key_backups"/>
+    </changeSet>
+
+    <changeSet id="006-to-device-txn-idempotency" author="enterprise-im">
+        <createTable tableName="im_to_device_txns">
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="device_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="event_type" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="txn_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="im_to_device_txns"
+                       columnNames="user_id, device_id, event_type, txn_id"
+                       constraintName="pk_im_to_device_txns"/>
+        <!-- Index im_to_device_txns.created_at for fast TTL purge -->
+        <createIndex tableName="im_to_device_txns" indexName="idx_im_to_device_txns_created">
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="007-filters-receipts-redact-relations" author="enterprise-im">
+        <!-- 1. Persisted Matrix /sync filters -->
+        <createTable tableName="im_filters">
+            <column name="filter_id" type="VARCHAR(64)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="filter_json" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="im_filters" indexName="idx_im_filters_user">
+            <column name="user_id"/>
+        </createIndex>
+
+        <!-- 2. Read receipts (m.read / m.read.private) -->
+        <createTable tableName="im_receipts">
+            <column name="room_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="receipt_type" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="thread_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="event_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="event_stream_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ts" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="stream_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="im_receipts"
+                       columnNames="room_id, receipt_type, user_id, thread_id"
+                       constraintName="pk_im_receipts"/>
+        <createIndex tableName="im_receipts" indexName="idx_im_receipts_room_stream">
+            <column name="room_id"/>
+            <column name="stream_id"/>
+        </createIndex>
+        <createIndex tableName="im_receipts" indexName="idx_im_receipts_stream">
+            <column name="stream_id"/>
+        </createIndex>
+        <createIndex tableName="im_receipts" indexName="idx_im_receipts_user_room">
+            <column name="user_id"/>
+            <column name="room_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="008-user-lifecycle-audit-and-event-archive" author="enterprise-im">
+        <!-- Operation audit logs -->
+        <createTable tableName="im_audit_logs">
+            <column name="id" type="VARCHAR(64)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="created_at" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="actor_user_id" type="VARCHAR(128)"/>
+            <column name="actor_device_id" type="VARCHAR(128)"/>
+            <column name="client_ip" type="VARCHAR(64)"/>
+            <column name="action" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_type" type="VARCHAR(32)"/>
+            <column name="target_id" type="VARCHAR(256)"/>
+            <column name="outcome" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="detail_json" type="TEXT"/>
+        </createTable>
+        <createIndex tableName="im_audit_logs" indexName="idx_im_audit_created">
+            <column name="created_at"/>
+        </createIndex>
+        <createIndex tableName="im_audit_logs" indexName="idx_im_audit_actor_time">
+            <column name="actor_user_id"/>
+            <column name="created_at"/>
+        </createIndex>
+        <createIndex tableName="im_audit_logs" indexName="idx_im_audit_action_time">
+            <column name="action"/>
+            <column name="created_at"/>
+        </createIndex>
+
+        <!-- Cold archive table for aged non-state timeline events -->
+        <createTable tableName="im_events_archive">
+            <column name="stream_id" type="BIGINT">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="event_id" type="VARCHAR(128)">
+                <constraints unique="true" nullable="false"/>
+            </column>
+            <column name="room_id" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sender" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="event_type" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="state_key" type="VARCHAR(256)"/>
+            <column name="content_json" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="origin_server_ts" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="txn_id" type="VARCHAR(128)"/>
+            <column name="redacts" type="VARCHAR(128)"/>
+            <column name="redacted_by_event_id" type="VARCHAR(128)"/>
+            <column name="redacted_by_json" type="TEXT"/>
+            <column name="relates_to_event_id" type="VARCHAR(128)"/>
+            <column name="rel_type" type="VARCHAR(64)"/>
+            <column name="archived_at" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="im_events_archive" indexName="idx_im_events_arch_room_stream">
+            <column name="room_id"/>
+            <column name="stream_id"/>
+        </createIndex>
+        <createIndex tableName="im_events_archive" indexName="idx_im_events_arch_ts">
+            <column name="origin_server_ts"/>
+        </createIndex>
+        <createIndex tableName="im_events_archive" indexName="idx_im_events_arch_at">
+            <column name="archived_at"/>
+        </createIndex>
+
+    </changeSet>
+
+    <changeSet id="009-system-config-for-admin-bootstrap" author="enterprise-im">
+        <!-- Database-agnostic single-row fence table for atomic one-time admin initialization -->
+        <createTable tableName="im_system_config">
+            <column name="config_key" type="VARCHAR(64)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="config_value" type="VARCHAR(512)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>

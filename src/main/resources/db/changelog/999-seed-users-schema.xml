@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- Seed 4 enterprise users: password = 123456 (SHA-256 hex: 8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92) -->
+    <changeSet id="999-seed-users" author="yswang">
+        <insert tableName="im_users">
+            <column name="user_id" value="@alice:im.local"/>
+            <column name="username" value="alice"/>
+            <column name="display_name" value="Alice (研发部)"/>
+            <column name="department" value="研发部"/>
+            <column name="password_hash" value="8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92"/>
+            <column name="created_at" valueNumeric="1735689600000"/>
+        </insert>
+        <insert tableName="im_users">
+            <column name="user_id" value="@bob:im.local"/>
+            <column name="username" value="bob"/>
+            <column name="display_name" value="Bob (产品部)"/>
+            <column name="department" value="产品部"/>
+            <column name="password_hash" value="8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92"/>
+            <column name="created_at" valueNumeric="1735689600000"/>
+        </insert>
+        <insert tableName="im_users">
+            <column name="user_id" value="@charlie:im.local"/>
+            <column name="username" value="charlie"/>
+            <column name="display_name" value="Charlie (安全部)"/>
+            <column name="department" value="安全部"/>
+            <column name="password_hash" value="8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92"/>
+            <column name="created_at" valueNumeric="1735689600000"/>
+        </insert>
+        <insert tableName="im_users">
+            <column name="user_id" value="@david:im.local"/>
+            <column name="username" value="david"/>
+            <column name="display_name" value="David (运维部)"/>
+            <column name="department" value="运维部"/>
+            <column name="password_hash" value="8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92"/>
+            <column name="created_at" valueNumeric="1735689600000"/>
+        </insert>
+        <update tableName="im_users">
+            <column name="role" value="ADMIN"/>
+            <where>user_id = '@alice:im.local'</where>
+        </update>
+    </changeSet>
+
+</databaseChangeLog>

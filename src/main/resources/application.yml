@@ -1,0 +1,98 @@
+server:
+  port: 8008
+  shutdown: graceful
+
+spring:
+  application:
+    name: matrix-enterprise-im
+  lifecycle:
+    timeout-per-shutdown-phase: 35s
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${IM_DB_URL:jdbc:postgresql://localhost:5434/matrix_im}
+    username: ${IM_DB_USERNAME:spec}
+    password: ${IM_DB_PASSWORD:123456}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 10
+      connection-timeout: 10000
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    default-schema: public
+    database-change-log-table: im_db_changelog
+    database-change-log-lock-table: im_db_changeloglock
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db,hazelcastCluster,mediaStorage
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+matrix:
+  server-name: ${MATRIX_SERVER_NAME:im.local}
+  public-base-url: ${MATRIX_PUBLIC_BASE_URL:http://localhost:8008}
+  media-dir: ${MATRIX_MEDIA_DIR:./data/media}
+  sync-max-timeout-ms: 30000
+  access-token-ttl-ms: 604800000
+  max-media-size-bytes: 52428800
+  user-media-quota-bytes: 524288000
+  media-retention-days: 0
+  # 1v1 单聊自动入房开关：true=自动为对方写入 join（免点接受）；false=写入标准 invite（需对方手动接受）
+  dm-auto-join: ${MATRIX_DM_AUTO_JOIN:true}
+  cors:
+    allowed-origins:
+      - "*"   # Matrix C-S 允许任意 Web 客户端跨域；生产可收紧为 ["https://im.example.com"]
+  security:
+    registration-enabled: false
+    registration-token: ""
+    password-min-length: 8
+    login-rate-limit-max: 20
+    login-rate-limit-window-seconds: 60
+    login-max-failed-attempts: 5
+    login-lockout-seconds: 900
+    trust-proxy-headers: false
+  cluster:
+    mode: ${MATRIX_CLUSTER_MODE:local}   # hazelcast | local
+    cluster-name: ${MATRIX_CLUSTER_NAME:matrix-enterprise-im}
+    port: ${MATRIX_CLUSTER_PORT:5701}
+    discovery: ${MATRIX_CLUSTER_DISCOVERY:tcp-ip}  # tcp-ip | multicast
+    members:
+      - 127.0.0.1
+  cache:
+    room-state-ttl-seconds: 600
+    room-state-max-size: 10000
+    key-count-ttl-seconds: 300
+  maintenance:
+    to-device-txn-retention-hours: 24
+    claimed-otk-retention-hours: 24
+    device-list-change-retention-days: 30
+    to-device-msg-retention-days: 30
+    event-archive-after-days: 180
+    event-archive-retention-days: 0
+    audit-log-retention-days: 365
+    cleanup-batch-size: 2000
