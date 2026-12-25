@@ -2219,6 +2219,10 @@ export default function App() {
           <ChatPanel
             client={client}
             me={me}
+            baseUrl={baseUrl}
+            myProfile={myProfile}
+            avatarObjectUrl={avatarObjectUrl}
+            directory={directory}
             currentRoom={currentRoom}
             messages={messages}
             outboxItems={currentRoom ? (outboxByRoom[currentRoom.roomId] || []) : []}

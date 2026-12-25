@@ -4,13 +4,11 @@ import {
   Callout,
   Checkbox,
   Dialog,
-  DialogBody,
-  DialogFooter,
   FormGroup,
+  Icon,
   InputGroup,
   Intent,
-  Tab,
-  Tabs,
+  Spinner,
   Tag
 } from '@blueprintjs/core';
 
@@ -25,6 +23,7 @@ export default function ProfileModal({
 }) {
   const [activeTab, setActiveTab] = useState('info');
   const [displayName, setDisplayName] = useState(profile?.displayname || '');
+  const [editingName, setEditingName] = useState(false);
   const [savingName, setSavingName] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
@@ -34,11 +33,13 @@ export default function ProfileModal({
   const [logoutDevices, setLogoutDevices] = useState(true);
   const [changingPwd, setChangingPwd] = useState(false);
 
-  const [feedback, setFeedback] = useState(null); // { intent, text }
+  const [feedback, setFeedback] = useState(null);
   const fileRef = useRef(null);
 
   const cleanBase = (baseUrl || '').replace(/\/$/, '');
-  const initial = (profile?.displayname || me?.userId || '?').replace(/^@/, '').charAt(0).toUpperCase();
+  const shownName = profile?.displayname || me?.userId || '';
+  const initial = shownName.replace(/^@/, '').trim();
+  const initialChar = (Array.from(initial).pop() || '?').toUpperCase();
 
   const handleAvatarFileChange = async (e) => {
     const file = e.target.files?.[0];
@@ -91,7 +92,7 @@ export default function ProfileModal({
         avatarUrl: mxcUrl
       });
       onLog?.('个人头像已更新', 'ok');
-      setFeedback({ intent: Intent.SUCCESS, text: '头像上传并保存成功' });
+      setFeedback({ intent: Intent.SUCCESS, text: '头像已更新' });
     } catch (err) {
       setFeedback({ intent: Intent.DANGER, text: err.message || '头像更新失败' });
     } finally {
@@ -128,6 +129,7 @@ export default function ProfileModal({
         displayname: trimmed,
         avatarUrl: profile?.avatarUrl || null
       });
+      setEditingName(false);
       onLog?.(`个人昵称已更新为 ${trimmed}`, 'ok');
       setFeedback({ intent: Intent.SUCCESS, text: '昵称已保存' });
     } catch (err) {
@@ -181,7 +183,7 @@ export default function ProfileModal({
       onLog?.('账号密码修改成功', 'ok');
       setFeedback({
         intent: Intent.SUCCESS,
-        text: logoutDevices ? '密码修改成功，其他已登录设备已下线' : '密码修改成功'
+        text: logoutDevices ? '密码已修改，其他已登录设备已下线' : '密码修改成功'
       });
     } catch (err) {
       setFeedback({ intent: Intent.DANGER, text: err.message || '修改密码失败' });
@@ -194,135 +196,190 @@ export default function ProfileModal({
     <Dialog
       isOpen
       onClose={onClose}
-      title="个人信息与账号安全"
-      icon="user"
-      style={{ width: '480px', maxWidth: '94vw' }}
+      className="wc-im-profile-dialog"
+      style={{ width: '420px', maxWidth: '94vw', padding: 0, overflow: 'hidden', borderRadius: '14px' }}
     >
-      <DialogBody>
+      {/* Top Banner */}
+      <div className="wc-prof-banner">
+        <Button
+          minimal
+          icon="cross"
+          className="wc-prof-close"
+          onClick={onClose}
+          title="关闭"
+        />
+      </div>
+
+      {/* Overlapping Avatar + Identity Header */}
+      <div className="wc-prof-hero">
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={handleAvatarFileChange}
+        />
+        <div
+          className="wc-prof-avatar-wrap"
+          onClick={() => !uploadingAvatar && fileRef.current?.click()}
+          title="点击更换头像"
+        >
+          {avatarObjectUrl ? (
+            <img src={avatarObjectUrl} alt="avatar" />
+          ) : (
+            <span>{initialChar}</span>
+          )}
+          <div className="wc-prof-avatar-cam">
+            {uploadingAvatar ? <Spinner size={14} intent={Intent.NONE} /> : <Icon icon="camera" size={12} />}
+          </div>
+        </div>
+
+        <div className="wc-prof-identity">
+          <div className="wc-prof-name-row">
+            <span className="wc-prof-name">{shownName}</span>
+            <Tag minimal round intent={Intent.SUCCESS} className="wc-prof-online-tag">在线</Tag>
+          </div>
+          <div className="wc-prof-uid">{me?.userId}</div>
+        </div>
+      </div>
+
+      {/* Segmented Switch */}
+      <div className="wc-prof-seg-wrap">
+        <div className="wc-prof-seg">
+          <button
+            type="button"
+            className={`wc-prof-seg-btn ${activeTab === 'info' ? 'active' : ''}`}
+            onClick={() => { setActiveTab('info'); setFeedback(null); }}
+          >
+            <Icon icon="user" size={13} /> 基本资料
+          </button>
+          <button
+            type="button"
+            className={`wc-prof-seg-btn ${activeTab === 'password' ? 'active' : ''}`}
+            onClick={() => { setActiveTab('password'); setFeedback(null); }}
+          >
+            <Icon icon="key" size={13} /> 修改密码
+          </button>
+        </div>
+      </div>
+
+      {/* Content Area */}
+      <div className="wc-prof-body">
         {feedback && (
-          <Callout intent={feedback.intent} style={{ marginBottom: '12px' }}>
+          <Callout intent={feedback.intent} style={{ marginBottom: '12px', padding: '8px 12px' }}>
             {feedback.text}
           </Callout>
         )}
 
-        <Tabs
-          id="profile-modal-tabs"
-          selectedTabId={activeTab}
-          onChange={(tabId) => {
-            setActiveTab(tabId);
-            setFeedback(null);
-          }}
-        >
-          <Tab
-            id="info"
-            title="个人资料与头像"
-            panel={
-              <div style={{ paddingTop: '10px' }}>
-                <div className="wc-profile-header-edit">
-                  <div className="wc-profile-avatar-lg">
-                    {avatarObjectUrl ? (
-                      <img src={avatarObjectUrl} alt="avatar" />
-                    ) : (
-                      <span>{initial}</span>
-                    )}
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '15px', marginBottom: '4px' }}>
-                      {profile?.displayname || me?.userId}
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '8px' }}>
-                      {me?.userId} · <Tag minimal>{me?.deviceId}</Tag>
-                    </div>
-                    <input
-                      ref={fileRef}
-                      type="file"
-                      accept="image/*"
-                      style={{ display: 'none' }}
-                      onChange={handleAvatarFileChange}
-                    />
-                    <Button
-                      small
-                      icon="upload"
-                      intent={Intent.PRIMARY}
-                      loading={uploadingAvatar}
-                      text="上传新头像"
-                      onClick={() => fileRef.current?.click()}
-                    />
-                  </div>
-                </div>
-
-                <form onSubmit={handleSaveDisplayName}>
-                  <FormGroup label="显示昵称" labelFor="profile-displayname">
-                    <InputGroup
-                      id="profile-displayname"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="请输入显示昵称"
-                    />
-                  </FormGroup>
-                  <Button
-                    type="submit"
-                    intent={Intent.PRIMARY}
-                    loading={savingName}
-                    text="保存昵称"
+        {activeTab === 'info' ? (
+          <div className="wc-prof-info-list">
+            <div className="wc-prof-row">
+              <span className="wc-prof-row-label">
+                <Icon icon="id-number" size={13} /> 昵称
+              </span>
+              {editingName ? (
+                <form onSubmit={handleSaveDisplayName} className="wc-prof-inline-edit">
+                  <InputGroup
+                    small
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="输入昵称"
+                    autoFocus
                   />
+                  <Button small intent={Intent.PRIMARY} type="submit" loading={savingName} text="保存" />
+                  <Button small minimal text="取消" onClick={() => { setEditingName(false); setDisplayName(profile?.displayname || ''); }} />
                 </form>
-              </div>
-            }
-          />
+              ) : (
+                <div className="wc-prof-row-val">
+                  <span>{profile?.displayname || '未设置'}</span>
+                  <Button small minimal icon="edit" onClick={() => setEditingName(true)} title="修改昵称" />
+                </div>
+              )}
+            </div>
 
-          <Tab
-            id="password"
-            title="修改密码"
-            panel={
-              <form onSubmit={handleChangePassword} style={{ paddingTop: '10px' }}>
-                <FormGroup label="当前密码" labelFor="pwd-old">
-                  <InputGroup
-                    id="pwd-old"
-                    type="password"
-                    value={oldPassword}
-                    onChange={(e) => setOldPassword(e.target.value)}
-                    placeholder="输入当前登录密码"
-                    required
-                  />
-                </FormGroup>
-                <FormGroup label="新密码" labelFor="pwd-new" helperText="至少 8 位字符">
-                  <InputGroup
-                    id="pwd-new"
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="输入新密码"
-                    required
-                  />
-                </FormGroup>
-                <FormGroup label="确认新密码" labelFor="pwd-confirm">
-                  <InputGroup
-                    id="pwd-confirm"
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="再次输入新密码"
-                    required
-                  />
-                </FormGroup>
-                <Checkbox
-                  checked={logoutDevices}
-                  onChange={(e) => setLogoutDevices(e.target.checked)}
-                  label="修改密码后注销其他已登录设备"
-                />
-                <Button
-                  type="submit"
-                  intent={Intent.PRIMARY}
-                  loading={changingPwd}
-                  text="确认修改密码"
-                />
-              </form>
-            }
-          />
-        </Tabs>
-      </DialogBody>
-      <DialogFooter actions={<Button text="关闭" onClick={onClose} />} />
+            <div className="wc-prof-row">
+              <span className="wc-prof-row-label">
+                <Icon icon="at" size={13} /> Matrix ID
+              </span>
+              <span className="wc-prof-row-val mono">{me?.userId}</span>
+            </div>
+
+            <div className="wc-prof-row">
+              <span className="wc-prof-row-label">
+                <Icon icon="desktop" size={13} /> 当前设备
+              </span>
+              <span className="wc-prof-row-val">
+                <Tag minimal>{me?.deviceId}</Tag>
+              </span>
+            </div>
+
+            <div className="wc-prof-row">
+              <span className="wc-prof-row-label">
+                <Icon icon="globe-network" size={13} /> 服务器
+              </span>
+              <span className="wc-prof-row-val mono">{cleanBase}</span>
+            </div>
+
+            <div className="wc-prof-row">
+              <span className="wc-prof-row-label">
+                <Icon icon="shield" size={13} /> 端到端加密
+              </span>
+              <span className="wc-prof-row-val">
+                <Tag minimal intent={Intent.SUCCESS} icon="lock">Rust Crypto 已就绪</Tag>
+              </span>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleChangePassword} className="wc-prof-pwd-form">
+            <FormGroup label="当前密码" labelFor="pwd-old" style={{ marginBottom: '10px' }}>
+              <InputGroup
+                id="pwd-old"
+                type="password"
+                leftIcon="lock"
+                value={oldPassword}
+                onChange={(e) => setOldPassword(e.target.value)}
+                placeholder="输入当前登录密码"
+                required
+              />
+            </FormGroup>
+            <FormGroup label="新密码" labelFor="pwd-new" helperText="至少 8 位字符" style={{ marginBottom: '10px' }}>
+              <InputGroup
+                id="pwd-new"
+                type="password"
+                leftIcon="key"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="输入新密码"
+                required
+              />
+            </FormGroup>
+            <FormGroup label="确认新密码" labelFor="pwd-confirm" style={{ marginBottom: '10px' }}>
+              <InputGroup
+                id="pwd-confirm"
+                type="password"
+                leftIcon="tick-circle"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="再次输入新密码"
+                required
+              />
+            </FormGroup>
+            <Checkbox
+              checked={logoutDevices}
+              onChange={(e) => setLogoutDevices(e.target.checked)}
+              label="修改后下线其他已登录设备"
+              style={{ marginBottom: '14px' }}
+            />
+            <Button
+              fill
+              type="submit"
+              intent={Intent.PRIMARY}
+              loading={changingPwd}
+              text="确认修改密码"
+            />
+          </form>
+        )}
+      </div>
     </Dialog>
   );
 }
