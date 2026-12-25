@@ -108,6 +108,13 @@ function cleanupDecryptedTempDir() {
   }
 }
 
+async function checkSafeStorageAvailable() {
+  if (typeof safeStorage.isAsyncEncryptionAvailable === 'function') {
+    return safeStorage.isAsyncEncryptionAvailable();
+  }
+  return safeStorage.isEncryptionAvailable();
+}
+
 function isAllowedExternalUrl(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
@@ -251,12 +258,12 @@ function createMainWindow() {
 }
 
 function registerIpcHandlers() {
-  ipcMain.handle('desktop:get-config', () => {
+  ipcMain.handle('desktop:get-config', async () => {
     const cfg = readConfig();
     return {
       homeserverUrl: cfg.homeserverUrl || DEFAULT_HOMESERVER_URL,
       notificationsEnabled: cfg.notificationsEnabled !== false,
-      safeStorageAvailable: safeStorage.isEncryptionAvailable()
+      safeStorageAvailable: await checkSafeStorageAvailable()
     };
   });
 
@@ -275,14 +282,14 @@ function registerIpcHandlers() {
     return cfg.homeserverUrl;
   });
 
-  ipcMain.handle('desktop:load-sessions', () => {
+  ipcMain.handle('desktop:load-sessions', async () => {
     try {
       const file = getSessionsPath();
       if (!fs.existsSync(file)) {
         return { ok: true, sessions: null };
       }
       const raw = fs.readFileSync(file);
-      if (safeStorage.isEncryptionAvailable()) {
+      if (await checkSafeStorageAvailable()) {
         const plain = safeStorage.decryptString(raw);
         return { ok: true, sessions: JSON.parse(plain) };
       }
@@ -293,9 +300,9 @@ function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('desktop:save-sessions', (_event, sessionsObj) => {
+  ipcMain.handle('desktop:save-sessions', async (_event, sessionsObj) => {
     try {
-      if (!safeStorage.isEncryptionAvailable()) {
+      if (!(await checkSafeStorageAvailable())) {
         return { ok: false, reason: 'safeStorage unavailable' };
       }
       const file = getSessionsPath();
