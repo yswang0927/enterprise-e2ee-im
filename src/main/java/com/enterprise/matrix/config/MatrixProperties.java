@@ -15,6 +15,7 @@ public record MatrixProperties(
         long userMediaQuotaBytes,
         int mediaRetentionDays,
         boolean dmAutoJoin,
+        boolean groupAutoJoin,
         Security security,
         Cluster cluster,
         Cache cache,

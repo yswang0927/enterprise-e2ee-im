@@ -64,6 +64,8 @@ matrix:
   media-retention-days: 0
   # 1v1 单聊自动入房开关：true=自动为对方写入 join（免点接受）；false=写入标准 invite（需对方手动接受）
   dm-auto-join: ${MATRIX_DM_AUTO_JOIN:true}
+  # 群聊自动入房开关：true=建群与拉人时自动为群成员写入 join（企微/飞书体验，免点接受）；false=写入标准 invite
+  group-auto-join: ${MATRIX_GROUP_AUTO_JOIN:true}
   cors:
     allowed-origins:
       - "*"   # Matrix C-S 允许任意 Web 客户端跨域；生产可收紧为 ["https://im.example.com"]

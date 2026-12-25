@@ -356,7 +356,7 @@ export default function App() {
 
   // 方案 B: 发送端本地 Outbox 暂存队列（按 roomId 分组）
   const [outboxByRoom, setOutboxByRoom] = useState({});
-  const [roomE2eeHint, setRoomE2eeHint] = useState('');
+  const [roomE2eeHint, setRoomE2eeHint] = useState(null); // { type: 'block' | 'warn', text: string } | null
 
   const currentRoomRef = useRef(null);
   const msgEndRef = useRef(null);
@@ -369,6 +369,9 @@ export default function App() {
   const meRef = useRef(null);
   const baseUrlRef = useRef(baseUrl);
   const autoRestoreStartedRef = useRef(false);
+  const expectedRoomPeersRef = useRef({});
+  const roomE2eeHintRef = useRef(null);
+  const lastHintRecheckAtRef = useRef(0);
 
   useEffect(() => {
     currentRoomRef.current = currentRoomId;
@@ -385,6 +388,10 @@ export default function App() {
   useEffect(() => {
     baseUrlRef.current = baseUrl;
   }, [baseUrl]);
+
+  useEffect(() => {
+    roomE2eeHintRef.current = roomE2eeHint;
+  }, [roomE2eeHint]);
 
   // #14 内存模式下页面关闭/刷新时通过 keepalive 自动注销临时设备，防止服务端僵尸设备累积
   useEffect(() => {
@@ -507,107 +514,163 @@ export default function App() {
   }, [updateOutbox]);
 
   /**
-   * 校验加密房间内的接收方是否已加入会话并上传了 E2EE 设备公钥。
-   * 返回 { ready: boolean, reason: string, joinedOthers: string[] }
+   * 校验加密房间内成员的入房状态与 E2EE 设备公钥激活状态（区分 1v1 单聊与群聊）：
+   * - ready: false (mode='block') -> 房内尚无任何其他成员激活 E2EE 设备（或无人入房），消息应暂存本地 Outbox，待至少一名成员激活后自动加密补发。
+   * - ready: true, warning (mode='warn') -> 群聊中已有部分成员激活 E2EE 设备、但仍有成员未首次登录激活（或未入房），不阻塞已激活成员聊天，但在输入框上方展示醒目风险提示。
+   * - ready: true, warning: '' (mode='ok') -> 所有成员均已入房且激活 E2EE 设备。
    */
   const checkRoomRecipientsReady = useCallback(async (cli, roomId, accessToken, myUserId) => {
     if (!cli || !cli.isRoomEncrypted(roomId)) {
-      return { ready: true, reason: '', joinedOthers: [] };
+      return { ready: true, mode: 'ok', reason: '', warning: '', joinedOthers: [], unactivatedUsers: [] };
     }
     const room = cli.getRoom(roomId);
-    if (!room) {
-      return { ready: true, reason: '', joinedOthers: [] };
-    }
+    const expectedPeers = (expectedRoomPeersRef.current[roomId] || []).filter((uid) => uid && uid !== myUserId);
 
-    // 优先使用 getJoinedMembers() / getMembersWithMembership()，避免刚 join 时 getMembers() 状态未完全刷新
-    const joinedList = room.getJoinedMembers ? room.getJoinedMembers() : (room.getMembers ? room.getMembers().filter((m) => m.membership === 'join') : []);
-    const invitedList = room.getMembersWithMembership ? room.getMembersWithMembership('invite') : (room.getMembers ? room.getMembers().filter((m) => m.membership === 'invite') : []);
+    const joinedList = room
+      ? (room.getJoinedMembers ? room.getJoinedMembers() : (room.getMembers ? room.getMembers().filter((m) => m.membership === 'join') : []))
+      : [];
+    const invitedList = room
+      ? (room.getMembersWithMembership ? room.getMembersWithMembership('invite') : (room.getMembers ? room.getMembers().filter((m) => m.membership === 'invite') : []))
+      : [];
 
-    const joinedOthers = joinedList
-      .filter((m) => m.userId !== myUserId)
-      .map((m) => m.userId);
-    const invitedOthers = invitedList
-      .filter((m) => m.userId !== myUserId)
-      .map((m) => m.userId);
+    const joinedOthers = Array.from(new Set(
+      joinedList.filter((m) => m.userId !== myUserId).map((m) => m.userId)
+    ));
+    const invitedOthers = Array.from(new Set(
+      invitedList.filter((m) => m.userId !== myUserId).map((m) => m.userId)
+    ));
 
-    // 仅统计真实的聊天消息发送者（排除 dm-auto-join 服务端代写的 m.room.member 等状态事件）
-    const messageSenders = new Set(
-      room.getLiveTimeline().getEvents()
-        .filter((ev) => ev.getType() === 'm.room.message' || ev.getType() === 'm.room.encrypted')
-        .map((ev) => ev.getSender())
-        .filter((s) => s && s !== myUserId)
-    );
-    for (const s of messageSenders) {
-      if (!joinedOthers.includes(s)) {
-        joinedOthers.push(s);
+    // 仅统计真实聊天消息发送者（排除服务端代写的 m.room.member 状态事件）
+    if (room) {
+      const messageSenders = new Set(
+        room.getLiveTimeline().getEvents()
+          .filter((ev) => ev.getType() === 'm.room.message' || ev.getType() === 'm.room.encrypted')
+          .map((ev) => ev.getSender())
+          .filter((s) => s && s !== myUserId)
+      );
+      for (const s of messageSenders) {
+        if (!joinedOthers.includes(s)) {
+          joinedOthers.push(s);
+        }
       }
     }
 
-    // 情况 1：房间里还没有其他已加入成员（dm-auto-join=false 时单聊刚发起，对方尚未接受邀请）
+    // 防止刚 createRoom 后的短暂 /sync 竞态（房间成员列表尚未同步到本地时，用建房时的目标成员兜底）
+    if (joinedOthers.length > 0 || invitedOthers.length > 0) {
+      delete expectedRoomPeersRef.current[roomId];
+    } else if (expectedPeers.length > 0) {
+      for (const uid of expectedPeers) {
+        if (!joinedOthers.includes(uid)) joinedOthers.push(uid);
+      }
+    }
+
+    // 情况 1：房间内没有任何其他已加入成员（例如 auto-join 关闭且对方尚未接受邀请）
     if (joinedOthers.length === 0 && invitedOthers.length > 0) {
       return {
         ready: false,
+        mode: 'block',
         reason: `等待 ${invitedOthers.join(', ')} 接受邀请并激活 E2EE 设备`,
-        joinedOthers
+        warning: '',
+        joinedOthers,
+        unactivatedUsers: invitedOthers
       };
     }
 
     if (joinedOthers.length === 0) {
-      return { ready: true, reason: '', joinedOthers };
+      return { ready: true, mode: 'ok', reason: '', warning: '', joinedOthers: [], unactivatedUsers: [] };
     }
 
-    // 情况 2：严格校验所有已加入的对方成员在 Rust Crypto / 服务端上都已有至少 1 台激活的 E2EE 设备公钥
+    // 情况 2：查询房内所有其他成员（含已入房与待接受邀请）在服务端/Rust Crypto 上的 E2EE 设备公钥状态
+    const allTargets = Array.from(new Set([...joinedOthers, ...invitedOthers]));
+    let unactivatedJoined = [];
+    let unactivatedInvited = [];
+
     try {
       const cryptoApi = cli.getCrypto?.();
       if (cryptoApi && typeof cryptoApi.getUserDeviceInfo === 'function') {
-        const deviceMap = await cryptoApi.getUserDeviceInfo(joinedOthers, true);
-        const unactivated = joinedOthers.filter((uid) => {
+        const deviceMap = await cryptoApi.getUserDeviceInfo(allTargets, true);
+        const hasDevice = (uid) => {
           const devs = deviceMap?.get ? deviceMap.get(uid) : deviceMap?.[uid];
           const count = devs instanceof Map ? devs.size : (devs ? Object.keys(devs).length : 0);
-          return count === 0;
-        });
-        if (unactivated.length > 0) {
-          return {
-            ready: false,
-            reason: `等待 ${unactivated.join(', ')} 首次登录激活 E2EE 设备`,
-            joinedOthers
-          };
+          return count > 0;
+        };
+        unactivatedJoined = joinedOthers.filter((uid) => !hasDevice(uid));
+        unactivatedInvited = invitedOthers.filter((uid) => !hasDevice(uid));
+      } else {
+        const deviceKeysReq = {};
+        for (const uid of allTargets) {
+          deviceKeysReq[uid] = [];
         }
-        return { ready: true, reason: '', joinedOthers };
-      }
-
-      const deviceKeysReq = {};
-      for (const uid of joinedOthers) {
-        deviceKeysReq[uid] = [];
-      }
-      const res = await fetch(`${baseUrlRef.current.replace(/\/$/, '')}/_matrix/client/v3/keys/query`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken}`
-        },
-        body: JSON.stringify({ device_keys: deviceKeysReq })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const dkMap = data.device_keys || {};
-        const unactivated = joinedOthers.filter((uid) => {
-          const devs = dkMap[uid];
-          return !devs || Object.keys(devs).length === 0;
+        const res = await fetch(`${baseUrlRef.current.replace(/\/$/, '')}/_matrix/client/v3/keys/query`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`
+          },
+          body: JSON.stringify({ device_keys: deviceKeysReq })
         });
-        if (unactivated.length > 0) {
-          return {
-            ready: false,
-            reason: `等待 ${unactivated.join(', ')} 首次登录激活 E2EE 设备`,
-            joinedOthers
-          };
+        if (res.ok) {
+          const data = await res.json();
+          const dkMap = data.device_keys || {};
+          const hasDevice = (uid) => Boolean(dkMap[uid] && Object.keys(dkMap[uid]).length > 0);
+          unactivatedJoined = joinedOthers.filter((uid) => !hasDevice(uid));
+          unactivatedInvited = invitedOthers.filter((uid) => !hasDevice(uid));
         }
       }
     } catch (_) {
       // 网络查询异常时不阻塞，交由 SDK 正常处理
+      return { ready: true, mode: 'ok', reason: '', warning: '', joinedOthers, unactivatedUsers: [] };
     }
 
-    return { ready: true, reason: '', joinedOthers };
+    const activatedJoined = joinedOthers.filter((uid) => !unactivatedJoined.includes(uid));
+    const allUnactivated = Array.from(new Set([...unactivatedJoined, ...unactivatedInvited]));
+
+    // 2a. 房内尚无任何已加入成员拥有 E2EE 设备公钥（单聊对方未激活，或群聊所有其他成员都从未登录）-> 暂存 Outbox
+    if (activatedJoined.length === 0) {
+      return {
+        ready: false,
+        mode: 'block',
+        reason: `等待 ${allUnactivated.join(', ')} 首次登录激活 E2EE 设备`,
+        warning: '',
+        joinedOthers,
+        unactivatedUsers: allUnactivated
+      };
+    }
+
+    // 2b. 群聊部分激活：已有同事可正常解密，不阻塞发送，但明确提示哪些成员尚未激活设备（无法解密此时发出的消息）
+    const warnParts = [];
+    if (unactivatedJoined.length > 0) {
+      warnParts.push(`群成员 ${unactivatedJoined.join(', ')} 尚未首次登录激活 E2EE 设备，将无法解密此时发出的消息（其登录后发出的新消息可正常解密）`);
+    }
+    if (invitedOthers.length > 0) {
+      warnParts.push(`${invitedOthers.join(', ')} 尚未接受群邀请`);
+    }
+    if (warnParts.length > 0) {
+      return {
+        ready: true,
+        mode: 'warn',
+        reason: '',
+        warning: warnParts.join('；'),
+        joinedOthers,
+        unactivatedUsers: allUnactivated
+      };
+    }
+
+    return { ready: true, mode: 'ok', reason: '', warning: '', joinedOthers, unactivatedUsers: [] };
+  }, []);
+
+  const applyRoomE2eeCheckToBanner = useCallback((checkResult) => {
+    if (!checkResult) {
+      setRoomE2eeHint(null);
+      return;
+    }
+    if (!checkResult.ready && checkResult.reason) {
+      setRoomE2eeHint({ type: 'block', text: checkResult.reason });
+    } else if (checkResult.warning) {
+      setRoomE2eeHint({ type: 'warn', text: checkResult.warning });
+    } else {
+      setRoomE2eeHint(null);
+    }
   }, []);
 
   const uploadAndSendFileNow = useCallback(async (cli, roomId, file) => {
@@ -692,12 +755,12 @@ export default function App() {
       }
       setTimelineVersion((v) => v + 1);
       if (roomId === currentRoomRef.current) {
-        setRoomE2eeHint('');
+        applyRoomE2eeCheckToBanner(check);
       }
     } finally {
       flushingRoomsRef.current.delete(roomId);
     }
-  }, [addLog, checkRoomRecipientsReady, removeOutboxItem, uploadAndSendFileNow]);
+  }, [addLog, applyRoomE2eeCheckToBanner, checkRoomRecipientsReady, removeOutboxItem, uploadAndSendFileNow]);
 
   const flushAllOutboxes = useCallback(async () => {
     const roomIds = Object.keys(outboxRef.current);
@@ -705,6 +768,24 @@ export default function App() {
       await flushOutboxForRoom(rid);
     }
   }, [flushOutboxForRoom]);
+
+  const refreshCurrentRoomE2eeHint = useCallback((cli, roomId, { force = false } = {}) => {
+    const curMe = meRef.current;
+    if (!cli || !curMe || !roomId) return;
+    const now = Date.now();
+    if (!force && now - lastHintRecheckAtRef.current < 1500) return;
+    lastHintRecheckAtRef.current = now;
+    checkRoomRecipientsReady(cli, roomId, curMe.accessToken, curMe.userId)
+      .then((r) => {
+        if (currentRoomRef.current === roomId) {
+          applyRoomE2eeCheckToBanner(r);
+        }
+        if (r.ready) {
+          flushOutboxForRoom(roomId);
+        }
+      })
+      .catch(() => {});
+  }, [applyRoomE2eeCheckToBanner, checkRoomRecipientsReady, flushOutboxForRoom]);
 
   /**
    * 统一的 Matrix 客户端启动入口（支持：首次密码登录、刷新自动免登恢复、多账号一键切换）。
@@ -819,6 +900,9 @@ export default function App() {
       } else if (state === 'SYNCING') {
         refreshRooms(cli);
         flushAllOutboxes();
+        if (currentRoomRef.current && roomE2eeHintRef.current) {
+          refreshCurrentRoomE2eeHint(cli, currentRoomRef.current);
+        }
       } else if (state === 'ERROR' && data?.error?.httpStatus === 401) {
         addLog('访问令牌已失效 (401)，请点击「退出」重新登录', 'err');
       }
@@ -875,10 +959,8 @@ export default function App() {
       refreshRooms(cli);
       if (member?.roomId) {
         flushOutboxForRoom(member.roomId);
-        if (member.roomId === currentRoomRef.current && meRef.current) {
-          checkRoomRecipientsReady(cli, member.roomId, meRef.current.accessToken, meRef.current.userId)
-            .then((r) => setRoomE2eeHint(r.ready ? '' : r.reason))
-            .catch(() => {});
+        if (member.roomId === currentRoomRef.current) {
+          refreshCurrentRoomE2eeHint(cli, member.roomId, { force: true });
         }
       }
     });
@@ -926,7 +1008,7 @@ export default function App() {
     // 若 IndexedDBStore 已加载本地房间，先立即渲染
     refreshRooms(cli);
     await cli.startClient({ initialSyncLimit: 50 });
-  }, [addLog, checkRoomRecipientsReady, flushAllOutboxes, flushOutboxForRoom, getOutboxStorageKey, refreshBackupStatus, refreshRooms]);
+  }, [addLog, flushAllOutboxes, flushOutboxForRoom, getOutboxStorageKey, refreshBackupStatus, refreshCurrentRoomE2eeHint, refreshRooms]);
 
   // 页面刷新自动免密恢复当前标签页（或最近一次）的登录会话
   useEffect(() => {
@@ -1244,7 +1326,7 @@ export default function App() {
     setUnreadMap({});
     setOutboxByRoom({});
     setReplyingTo(null);
-    setRoomE2eeHint('');
+    setRoomE2eeHint(null);
     setBackupVersion(null);
     setFetchedReplyEvents({});
     setSavedSessions(loadSavedSessions());
@@ -1288,12 +1370,7 @@ export default function App() {
     });
     setTimelineVersion((v) => v + 1);
     if (client && me) {
-      checkRoomRecipientsReady(client, roomId, me.accessToken, me.userId)
-        .then((r) => {
-          setRoomE2eeHint(r.ready ? '' : r.reason);
-          if (r.ready) flushOutboxForRoom(roomId);
-        })
-        .catch(() => setRoomE2eeHint(''));
+      refreshCurrentRoomE2eeHint(client, roomId, { force: true });
     }
   };
 
@@ -1354,11 +1431,14 @@ export default function App() {
           }
         ]
       });
+      expectedRoomPeersRef.current[res.room_id] = [targetId];
       addLog(`已创建 E2EE 单聊房间: ${res.room_id}`, 'ok');
-      setTimeout(() => {
-        refreshRooms(client);
-        openRoom(res.room_id);
-      }, 200);
+      for (let attempt = 0; attempt < 15; attempt++) {
+        if (client.getRoom(res.room_id)) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      refreshRooms(client);
+      openRoom(res.room_id);
     } catch (err) {
       addLog(`创建单聊失败: ${err.message}`, 'err');
     } finally {
@@ -1385,11 +1465,14 @@ export default function App() {
           }
         ]
       });
-      addLog(`已创建 E2EE 群聊 [${name}] (${res.room_id})，已邀请 ${inviteIds.length} 人`, 'ok');
-      setTimeout(() => {
-        refreshRooms(client);
-        openRoom(res.room_id);
-      }, 200);
+      expectedRoomPeersRef.current[res.room_id] = inviteIds;
+      addLog(`已创建 E2EE 群聊 [${name}] (${res.room_id})，成员 ${inviteIds.length + 1} 人`, 'ok');
+      for (let attempt = 0; attempt < 15; attempt++) {
+        if (client.getRoom(res.room_id)) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      refreshRooms(client);
+      openRoom(res.room_id);
     } catch (err) {
       addLog(`创建群聊失败: ${err.message}`, 'err');
     }
@@ -1404,6 +1487,22 @@ export default function App() {
       openRoom(roomId);
     } catch (err) {
       addLog(`加入房间失败: ${err.message}`, 'err');
+    }
+  };
+
+  const inviteMemberToRoom = async () => {
+    if (!client || !currentRoomId) return;
+    const target = window.prompt('请输入要拉入群聊的 Matrix User ID（如 @bob:im.local）：');
+    if (!target || !target.trim()) return;
+    try {
+      await client.invite(currentRoomId, target.trim());
+      addLog(`已拉入 ${target.trim()} 加入当前会话`, 'ok');
+      setTimeout(() => {
+        refreshRooms(client);
+        refreshCurrentRoomE2eeHint(client, currentRoomId, { force: true });
+      }, 250);
+    } catch (err) {
+      addLog(`拉人失败: ${err.message}`, 'err');
     }
   };
 
@@ -1428,8 +1527,8 @@ export default function App() {
       setInputText('');
       setReplyingTo(null);
       const check = await checkRoomRecipientsReady(client, currentRoomId, me.accessToken, me.userId);
+      applyRoomE2eeCheckToBanner(check);
       if (!check.ready) {
-        setRoomE2eeHint(check.reason);
         enqueueOutboxItem(currentRoomId, {
           id: `outbox_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           kind: 'text',
@@ -1438,11 +1537,13 @@ export default function App() {
           reason: check.reason,
           createdAt: Date.now()
         });
-        addLog(`已暂存到本地 Outbox（${check.reason}），待对方上线加入后自动加密发送`, 'warn');
+        addLog(`已暂存到本地 Outbox（${check.reason}），待对方上线激活后自动加密发送`, 'warn');
         setTimelineVersion((v) => v + 1);
         return;
       }
-      setRoomE2eeHint('');
+      if (check.warning) {
+        addLog(`⚠ ${check.warning}`, 'warn');
+      }
       if (activeReply) {
         await client.sendMessage(currentRoomId, buildTextMessageContent(text, activeReply));
       } else {
@@ -1462,8 +1563,8 @@ export default function App() {
     setUploading(true);
     try {
       const check = await checkRoomRecipientsReady(client, currentRoomId, me.accessToken, me.userId);
+      applyRoomE2eeCheckToBanner(check);
       if (!check.ready) {
-        setRoomE2eeHint(check.reason);
         enqueueOutboxItem(currentRoomId, {
           id: `outbox_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           kind: 'file',
@@ -1477,7 +1578,9 @@ export default function App() {
         setTimelineVersion((v) => v + 1);
         return;
       }
-      setRoomE2eeHint('');
+      if (check.warning) {
+        addLog(`⚠ ${check.warning}`, 'warn');
+      }
       await uploadAndSendFileNow(client, currentRoomId, file);
       setTimelineVersion((v) => v + 1);
     } catch (err) {
@@ -1827,7 +1930,10 @@ export default function App() {
                   Room: {currentRoom.roomId} | 成员数: {currentRoom.getJoinedMemberCount()}
                 </div>
               </div>
-              <button className="btn-xs danger" onClick={kickMember}>移出成员 (轮换密钥)</button>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <button className="btn-xs primary" onClick={inviteMemberToRoom}>+ 拉人入群</button>
+                <button className="btn-xs danger" onClick={kickMember}>移出成员 (轮换密钥)</button>
+              </div>
             </div>
 
             <div className="msg-list">
@@ -1992,8 +2098,19 @@ export default function App() {
             </div>
 
             {roomE2eeHint && (
-              <div className="outbox-banner">
-                ℹ {roomE2eeHint}；此时发送的消息将暂存在本机，待对方上线并接受邀请后自动端到端加密发出。
+              <div className={`outbox-banner ${roomE2eeHint.type === 'warn' ? 'e2ee-warn-banner' : ''}`}>
+                <span>
+                  {roomE2eeHint.type === 'warn'
+                    ? `⚠ ${roomE2eeHint.text}`
+                    : `ℹ ${roomE2eeHint.text}；此时发送的消息将暂存在本机 Outbox，待对方首次登录激活后自动端到端加密发出。`}
+                </span>
+                <button
+                  type="button"
+                  className="btn-xs"
+                  onClick={() => refreshCurrentRoomE2eeHint(client, currentRoom.roomId, { force: true })}
+                >
+                  刷新检测
+                </button>
               </div>
             )}
 

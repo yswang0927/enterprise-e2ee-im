@@ -588,6 +588,7 @@ public class AuthService {
         runtime.put("cluster_leader", cluster.isClusterLeader());
         runtime.put("active_sync_longpolls", syncNotifier.activeWaiterCount());
         runtime.put("dm_auto_join", props.dmAutoJoin());
+        runtime.put("group_auto_join", props.groupAutoJoin());
         runtime.put("registration_enabled", props.security().registrationEnabled());
         resp.put("runtime", runtime);
         return resp;

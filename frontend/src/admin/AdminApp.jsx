@@ -540,6 +540,14 @@ function OverviewPanel({ token, onAuthExpired, notify }) {
             </div>
           </div>
           <div className="admin-runtime-item">
+            <div className="admin-runtime-key">群聊自动入房 (group-auto-join)</div>
+            <div className="admin-runtime-val">
+              <Tag intent={data.runtime?.group_auto_join ? Intent.PRIMARY : Intent.NONE} minimal>
+                {data.runtime?.group_auto_join ? '已开启 (免点接受)' : '已关闭 (标准 invite)'}
+              </Tag>
+            </div>
+          </div>
+          <div className="admin-runtime-item">
             <div className="admin-runtime-key">开放自助注册 (registration-enabled)</div>
             <div className="admin-runtime-val">
               <Tag intent={data.runtime?.registration_enabled ? Intent.WARNING : Intent.SUCCESS} minimal>

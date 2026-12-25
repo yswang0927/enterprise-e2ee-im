@@ -148,11 +148,20 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
   gap: 4px;
 }
 .outbox-banner {
-  padding: 6px 16px;
+  padding: 7px 16px;
   background: #fffbeb;
   border-top: 1px solid #fde68a;
   color: #92400e;
   font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.e2ee-warn-banner {
+  background: #fef2f2;
+  border-top-color: #fecaca;
+  color: #991b1b;
 }
 
 .msg-head-row {

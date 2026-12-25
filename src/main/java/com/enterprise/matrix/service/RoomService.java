@@ -192,11 +192,20 @@ public class RoomService {
             }
         }
 
-        // 7. Invites (or auto-join for 1v1 DM when matrix.dm-auto-join=true)
-        boolean autoJoinDm = dmPairKey != null && props.dmAutoJoin();
+        // 7. Invites (auto-join 1v1 DM when matrix.dm-auto-join=true, or group when matrix.group-auto-join=true)
+        boolean isDmRoom = dmPairKey != null;
+        boolean shouldAutoJoin = isDmRoom ? props.dmAutoJoin() : props.groupAutoJoin();
         Set<String> affectedUsers = new HashSet<>();
         affectedUsers.add(creator);
         for (String targetUser : invitees) {
+            TargetAccountState targetState = getTargetAccountState(targetUser);
+            if (targetState == TargetAccountState.DISABLED) {
+                if (isDmRoom) {
+                    throw MatrixException.forbidden("Target user is deactivated: " + targetUser);
+                }
+                // In group creation, silently skip deactivated accounts so valid colleagues can still form the group
+                continue;
+            }
             String targetDisplayName = authService.getDisplayName(targetUser);
             ObjectNode invContent = jsonMapper.createObjectNode();
             invContent.put("membership", "invite");
@@ -204,13 +213,15 @@ public class RoomService {
             if (isDirect) invContent.put("is_direct", true);
             long invStream = insertEvent(roomId, creator, "m.room.member", targetUser, invContent, null);
 
-            if (autoJoinDm && canAutoJoinDirectTarget(targetUser)) {
+            if (shouldAutoJoin && targetState == TargetAccountState.ACTIVE) {
                 ObjectNode joinContent = jsonMapper.createObjectNode();
                 joinContent.put("membership", "join");
                 joinContent.put("displayname", targetDisplayName);
                 long targetJoinStream = insertEvent(roomId, targetUser, "m.room.member", targetUser, joinContent, null);
                 upsertMembership(roomId, targetUser, "join", targetJoinStream);
-                appendDirectRoomAccountData(targetUser, creator, roomId);
+                if (isDmRoom) {
+                    appendDirectRoomAccountData(targetUser, creator, roomId);
+                }
                 keyService.recordDeviceListChange(targetUser);
             } else {
                 upsertMembership(roomId, targetUser, "invite", invStream);
@@ -222,19 +233,27 @@ public class RoomService {
         return Map.of("room_id", roomId);
     }
 
-    private boolean canAutoJoinDirectTarget(String targetUser) {
+    private enum TargetAccountState { ACTIVE, DISABLED, NOT_FOUND }
+
+    private TargetAccountState getTargetAccountState(String targetUser) {
         List<Boolean> rows = jdbc.query(
                 "SELECT disabled FROM im_users WHERE user_id = ?",
                 (rs, rn) -> rs.getBoolean("disabled"),
                 targetUser
         );
         if (rows.isEmpty()) {
-            return false;
+            return TargetAccountState.NOT_FOUND;
         }
-        if (Boolean.TRUE.equals(rows.getFirst())) {
-            throw MatrixException.forbidden("Target user is deactivated: " + targetUser);
-        }
-        return true;
+        return Boolean.TRUE.equals(rows.getFirst()) ? TargetAccountState.DISABLED : TargetAccountState.ACTIVE;
+    }
+
+    private boolean isDirectRoom(String roomId) {
+        List<Boolean> rows = jdbc.query(
+                "SELECT is_direct FROM im_rooms WHERE room_id = ?",
+                (rs, rn) -> rs.getBoolean("is_direct"),
+                roomId
+        );
+        return !rows.isEmpty() && Boolean.TRUE.equals(rows.getFirst());
     }
 
     /**
@@ -385,11 +404,34 @@ public class RoomService {
             }
         }
 
-        ObjectNode content = jsonMapper.createObjectNode();
-        content.put("membership", "invite");
-        content.put("displayname", authService.getDisplayName(target));
-        long streamId = insertEvent(roomId, ctx.userId(), "m.room.member", target, content, null);
-        upsertMembership(roomId, target, "invite", streamId);
+        TargetAccountState targetState = getTargetAccountState(target);
+        if (targetState == TargetAccountState.DISABLED) {
+            throw MatrixException.forbidden("Target user is deactivated: " + target);
+        }
+
+        boolean isDmRoom = isDirectRoom(roomId);
+        boolean shouldAutoJoin = isDmRoom ? props.dmAutoJoin() : props.groupAutoJoin();
+        String targetDisplayName = authService.getDisplayName(target);
+
+        ObjectNode invContent = jsonMapper.createObjectNode();
+        invContent.put("membership", "invite");
+        invContent.put("displayname", targetDisplayName);
+        if (isDmRoom) invContent.put("is_direct", true);
+        long invStreamId = insertEvent(roomId, ctx.userId(), "m.room.member", target, invContent, null);
+
+        if (shouldAutoJoin && targetState == TargetAccountState.ACTIVE) {
+            ObjectNode joinContent = jsonMapper.createObjectNode();
+            joinContent.put("membership", "join");
+            joinContent.put("displayname", targetDisplayName);
+            long joinStreamId = insertEvent(roomId, target, "m.room.member", target, joinContent, null);
+            upsertMembership(roomId, target, "join", joinStreamId);
+            if (isDmRoom) {
+                appendDirectRoomAccountData(target, ctx.userId(), roomId);
+            }
+            keyService.recordDeviceListChange(target);
+        } else {
+            upsertMembership(roomId, target, "invite", invStreamId);
+        }
 
         Set<String> notify = new HashSet<>(getRoomAffectedUsers(roomId));
         notify.add(target);

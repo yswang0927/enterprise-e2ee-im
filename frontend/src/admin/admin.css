@@ -2,10 +2,6 @@
   box-sizing: border-box;
 }
 
-*:focus, *:active {
-  outline: none;
-}
-
 html, body, #admin-root {
   margin: 0;
   padding: 0;

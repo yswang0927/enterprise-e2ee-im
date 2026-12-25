@@ -9,8 +9,8 @@ class MatrixIdUtilTest {
 
     private final MatrixIdUtil idUtil = new MatrixIdUtil(new MatrixProperties(
             "im.local", "http://localhost:8008", "./data/media",
-            30_000L, 604_800_000L, 52_428_800L, 524_288_000L, 0,
-            false, null, null, null, null
+            30_000L, 604_800_000L, 52_428_800L, 524_288_000L, 0, true, true,
+            null, null, null, null
     ));
 
     @Test
