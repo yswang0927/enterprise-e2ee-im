@@ -29,6 +29,7 @@ export default defineConfig(() => {
       exclude: ['@matrix-org/matrix-sdk-crypto-wasm']
     },
     server: {
+      host: '0.0.0.0',
       port: 5173,
       proxy: {
         '/_matrix': {

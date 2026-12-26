@@ -72,6 +72,7 @@ export default function ChatPanel({
   renderMediaAttachment,
   onRegisterScrollToEvent,
   onLoadMoreHistory,
+  onBackToList,
   onTogglePin,
   onToggleMute,
   onToggleDrawer,
@@ -631,21 +632,33 @@ export default function ChatPanel({
       onDrop={handleDrop}
     >
       <div className="chat-head">
-        <div>
-          <div className="chat-title">
-            {client.isRoomEncrypted(currentRoom.roomId) && (
-              <Icon icon="lock" size={14} intent={Intent.SUCCESS} style={{ marginRight: '6px' }} />
-            )}
-            {currentRoom.name || currentRoom.roomId}
-            {isPinned && (
-              <Tag minimal intent={Intent.PRIMARY} style={{ marginLeft: '8px' }}>置顶</Tag>
-            )}
-            {isMuted && (
-              <Tag minimal intent={Intent.WARNING} style={{ marginLeft: '6px' }}>免打扰</Tag>
-            )}
-          </div>
-          <div className="chat-sub">
-            成员数: {currentRoom.getJoinedMemberCount()} | {currentRoom.roomId}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          {onBackToList && (
+            <Button
+              small
+              minimal
+              icon="chevron-left"
+              className="wc-mobile-back-btn"
+              onClick={onBackToList}
+              title="返回会话列表"
+            />
+          )}
+          <div style={{ minWidth: 0 }}>
+            <div className="chat-title">
+              {client.isRoomEncrypted(currentRoom.roomId) && (
+                <Icon icon="lock" size={14} intent={Intent.SUCCESS} style={{ marginRight: '6px' }} />
+              )}
+              {currentRoom.name || currentRoom.roomId}
+              {isPinned && (
+                <Tag minimal intent={Intent.PRIMARY} style={{ marginLeft: '8px' }}>置顶</Tag>
+              )}
+              {isMuted && (
+                <Tag minimal intent={Intent.WARNING} style={{ marginLeft: '6px' }}>免打扰</Tag>
+              )}
+            </div>
+            <div className="chat-sub">
+              成员数: {currentRoom.getJoinedMemberCount()} | {currentRoom.roomId}
+            </div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
@@ -712,7 +725,7 @@ export default function ChatPanel({
                 ? roomE2eeHint.text
                 : `${roomE2eeHint.text}；此时发送的消息将暂存在本机 Outbox，待对方首次登录激活后自动端到端加密发出。`}
             </span>
-            <Button small text="刷新检测" onClick={() => onRefreshE2eeHint(currentRoom.roomId)} />
+            <Button small icon="refresh" title="刷新检测" onClick={() => onRefreshE2eeHint(currentRoom.roomId)} />
           </div>
         </Callout>
       )}

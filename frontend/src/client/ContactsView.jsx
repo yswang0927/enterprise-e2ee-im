@@ -51,7 +51,7 @@ export default function ContactsView({
   }, [directory, search]);
 
   return (
-    <div className="wc-contacts-layout">
+    <div className={`wc-contacts-layout ${selectedUser ? 'mobile-has-selection' : ''}`}>
       <aside className="wc-list-pane" style={{ width: `${paneWidth}px` }}>
         <div className="wc-resize-handle-right" onMouseDown={onResizeMouseDown} title="拖拽调整宽度" />
         <div className="wc-list-header">
@@ -120,6 +120,15 @@ export default function ContactsView({
       <main className="wc-contact-detail">
         {selectedUser ? (
           <Card elevation={Elevation.TWO} className="wc-profile-card">
+            <div className="wc-mobile-contact-back">
+              <Button
+                small
+                minimal
+                icon="chevron-left"
+                text="返回通讯录"
+                onClick={() => setSelectedUser(null)}
+              />
+            </div>
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '14px' }}>
               <UserAvatar
                 userId={selectedUser.user_id}

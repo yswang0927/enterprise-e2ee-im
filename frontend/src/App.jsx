@@ -2356,7 +2356,7 @@ export default function App() {
   const totalUnread = Object.values(unreadMap).reduce((sum, n) => sum + (Number(n) || 0), 0);
 
   return (
-    <div className="wc-shell">
+    <div className={`wc-shell ${activeNav === 'messages' && currentRoomId ? 'mobile-in-room' : ''}`}>
       <SidebarNav
         me={me}
         profile={myProfile}
@@ -2437,6 +2437,10 @@ export default function App() {
               virtuosoScrollToRef.current = fn;
             }}
             onLoadMoreHistory={loadMoreHistoryForRoom}
+            onBackToList={() => {
+              setDrawerOpen(false);
+              setCurrentRoomId(null);
+            }}
             onTogglePin={() => currentRoom && togglePinRoom(currentRoom.roomId)}
             onToggleMute={() => currentRoom && toggleMuteRoom(currentRoom.roomId)}
             onToggleDrawer={() => setDrawerOpen((v) => !v)}

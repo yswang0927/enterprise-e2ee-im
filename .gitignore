@@ -9,3 +9,4 @@ desktop/node_modules
 desktop/renderer
 desktop/dist
 desktop/package-lock.json
+src/main/resources/static
