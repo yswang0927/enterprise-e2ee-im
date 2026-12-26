@@ -1,6 +1,13 @@
-import React, { useState, useMemo } from 'react';
-import { Button, Callout, Icon, InputGroup, Intent, NonIdealState, Tag } from '@blueprintjs/core';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { Button, Callout, Icon, Intent, NonIdealState, Popover, Position, Tag, TextArea } from '@blueprintjs/core';
 import UserAvatar from './UserAvatar.jsx';
+
+const COMPOSER_EMOJIS = [
+  '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣',
+  '😊', '😍', '😘', '🥰', '😋', '😎', '🤔', '😮',
+  '😥', '😭', '😡', '👍', '👎', '👏', '🙏', '🤝',
+  '🎉', '❤️', '🔥', '✨', '💯', '✅', '❌', '🚀'
+];
 
 function formatFriendlyTime(ts) {
   if (!ts) return '';
@@ -80,6 +87,119 @@ export default function ChatPanel({
   onUploadFileDirect
 }) {
   const [dragOver, setDragOver] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [voiceError, setVoiceError] = useState('');
+
+  const textareaRef = useRef(null);
+  const imageInputRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const mediaStreamRef = useRef(null);
+  const recordChunksRef = useRef([]);
+  const recordTimerRef = useRef(null);
+  const cancelRecordRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+    };
+  }, []);
+
+  const insertEmoji = (emoji) => {
+    const el = textareaRef.current;
+    if (!el) {
+      onInputChange(`${inputText || ''}${emoji}`);
+      setEmojiOpen(false);
+      return;
+    }
+    const start = el.selectionStart ?? inputText.length;
+    const end = el.selectionEnd ?? inputText.length;
+    const next = inputText.slice(0, start) + emoji + inputText.slice(end);
+    onInputChange(next);
+    setEmojiOpen(false);
+    setTimeout(() => {
+      el.focus();
+      const pos = start + emoji.length;
+      el.setSelectionRange(pos, pos);
+    }, 0);
+  };
+
+  const handleImageFilesSelected = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    for (const file of files) {
+      await onUploadFileDirect?.(file);
+    }
+  };
+
+  const startVoiceRecording = async () => {
+    setVoiceError('');
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setVoiceError('当前环境不支持麦克风录音');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      recordChunksRef.current = [];
+      cancelRecordRef.current = false;
+
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          recordChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        if (recordTimerRef.current) {
+          clearInterval(recordTimerRef.current);
+          recordTimerRef.current = null;
+        }
+        stream.getTracks().forEach((t) => t.stop());
+        mediaStreamRef.current = null;
+        setRecording(false);
+
+        if (cancelRecordRef.current || recordChunksRef.current.length === 0) {
+          return;
+        }
+        const finalType = recorder.mimeType || 'audio/webm';
+        const ext = finalType.includes('ogg') ? 'ogg' : 'webm';
+        const blob = new Blob(recordChunksRef.current, { type: finalType });
+        const voiceFile = new File([blob], `语音消息-${Date.now()}.${ext}`, { type: finalType });
+        await onUploadFileDirect?.(voiceFile);
+      };
+
+      recorder.start();
+      setRecordSeconds(0);
+      setRecording(true);
+      recordTimerRef.current = setInterval(() => {
+        setRecordSeconds((s) => s + 1);
+      }, 1000);
+    } catch (err) {
+      setVoiceError(`无法访问麦克风: ${err.message || '请检查系统权限'}`);
+    }
+  };
+
+  const stopVoiceRecording = (cancel = false) => {
+    cancelRecordRef.current = cancel;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    } else {
+      setRecording(false);
+    }
+  };
 
   const directoryMap = useMemo(() => {
     const map = new Map();
@@ -209,7 +329,7 @@ export default function ChatPanel({
           const isDecryptionFailure = !isRedacted && ev.isDecryptionFailure();
           const editedContent = !isRedacted ? editsByEventId[evId] : null;
           const content = editedContent || ev.getContent() || {};
-          const isMedia = !isRedacted && (content.msgtype === 'm.image' || content.msgtype === 'm.file');
+          const isMedia = !isRedacted && (content.msgtype === 'm.image' || content.msgtype === 'm.file' || content.msgtype === 'm.audio');
           const reactionMap = reactionsByEventId[evId] || {};
           const reactionList = Object.values(reactionMap);
 
@@ -453,31 +573,118 @@ export default function ChatPanel({
         </div>
       )}
 
-      <form className="composer" onSubmit={onSendMessage}>
+      <form className="wc-composer-box" onSubmit={onSendMessage}>
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          style={{ display: 'none' }}
+          onChange={handleImageFilesSelected}
+        />
         <input
           ref={fileInputRef}
           type="file"
+          multiple
           style={{ display: 'none' }}
           onChange={onFileSelected}
         />
-        <Button
-          icon="paperclip"
-          disabled={uploading}
-          loading={uploading}
-          text="附件"
-          onClick={() => fileInputRef.current?.click()}
-          title="发送加密图片或文件（支持 Ctrl+V 粘贴截图或拖拽文件）"
+
+        <div className="wc-composer-toolbar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <Popover
+              isOpen={emojiOpen}
+              onInteraction={(next) => setEmojiOpen(next)}
+              position={Position.TOP_LEFT}
+              content={
+                <div className="wc-emoji-popover">
+                  {COMPOSER_EMOJIS.map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      className="wc-emoji-cell"
+                      onClick={() => insertEmoji(em)}
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+              }
+            >
+              <Button small minimal icon="emoji" text="表情" title="插入 Emoji 表情" />
+            </Popover>
+
+            <Button
+              small
+              minimal
+              icon="media"
+              text="图片"
+              disabled={uploading}
+              onClick={() => imageInputRef.current?.click()}
+              title="插入图片"
+            />
+            <Button
+              small
+              minimal
+              icon="paperclip"
+              text="文件"
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+              title="插入文件"
+            />
+            <Button
+              small
+              minimal
+              icon={recording ? 'stop' : 'microphone'}
+              intent={recording ? Intent.DANGER : Intent.NONE}
+              text={recording ? `录音中 ${Math.floor(recordSeconds / 60)}:${String(recordSeconds % 60).padStart(2, '0')}` : '语音'}
+              disabled={uploading}
+              onClick={() => (recording ? stopVoiceRecording(false) : startVoiceRecording())}
+              title={recording ? '点击停止并发送语音' : '录制加密语音消息'}
+            />
+            {recording && (
+              <>
+                <Button small intent={Intent.PRIMARY} text="发送语音" onClick={() => stopVoiceRecording(false)} />
+                <Button small minimal intent={Intent.DANGER} text="取消" onClick={() => stopVoiceRecording(true)} />
+              </>
+            )}
+          </div>
+          {uploading && <Tag minimal intent={Intent.PRIMARY}>正在加密上传...</Tag>}
+        </div>
+
+        {voiceError && (
+          <Callout intent={Intent.WARNING} icon="warning-sign" style={{ marginBottom: '6px' }}>
+            {voiceError}
+          </Callout>
+        )}
+
+        <TextArea
+          inputRef={textareaRef}
+          fill
+          rows={3}
+          className="wc-composer-textarea"
+          placeholder="输入消息（Enter 发送，Shift+Enter 换行，支持 Ctrl+V 粘贴截图 / 拖拽文件）..."
+          value={inputText}
+          onChange={(e) => onInputChange(e.target.value)}
+          onPaste={handlePaste}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) {
+              e.preventDefault();
+              onSendMessage(e);
+            }
+          }}
         />
-        <div style={{ flex: 1 }}>
-          <InputGroup
-            fill
-            placeholder="输入消息（支持 Ctrl+V 粘贴截图 / 拖拽文件发送）..."
-            value={inputText}
-            onChange={(e) => onInputChange(e.target.value)}
-            onPaste={handlePaste}
+
+        <div className="wc-composer-footer">
+          <span className="wc-composer-hint">Enter 发送 · Shift+Enter 换行</span>
+          <Button
+            intent={Intent.PRIMARY}
+            type="submit"
+            icon="send-message"
+            text={editingEvent ? '保存' : '发送'}
+            disabled={!inputText.trim() || uploading}
           />
         </div>
-        <Button intent={Intent.PRIMARY} type="submit" icon="send-message" text={editingEvent ? '保存' : '发送'} />
       </form>
     </main>
   );

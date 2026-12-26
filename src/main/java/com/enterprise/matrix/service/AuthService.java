@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -1047,6 +1048,62 @@ public class AuthService {
                 SET content_json = EXCLUDED.content_json, stream_id = EXCLUDED.stream_id
                 """, ctx.userId(), rId, type, json, streamId);
         syncNotifier.notifyUsersAfterCommit(List.of(ctx.userId()));
+    }
+
+    public JsonNode getRoomTags(AuthContext ctx, String targetUserId, String roomId) {
+        if (!ctx.userId().equals(idUtil.normalizeUserId(targetUserId))) {
+            throw MatrixException.forbidden("Cannot read another user's room tags");
+        }
+        List<String> rows = jdbc.query(
+                "SELECT content_json FROM im_account_data WHERE user_id = ? AND room_id = ? AND data_type = 'm.tag'",
+                (rs, rn) -> rs.getString("content_json"),
+                ctx.userId(), roomId
+        );
+        if (rows.isEmpty()) {
+            ObjectNode root = jsonMapper.createObjectNode();
+            root.set("tags", jsonMapper.createObjectNode());
+            return root;
+        }
+        JsonNode existing = jsonMapper.readTree(rows.getFirst());
+        if (existing != null && existing.has("tags") && existing.get("tags").isObject()) {
+            return existing;
+        }
+        ObjectNode root = jsonMapper.createObjectNode();
+        root.set("tags", jsonMapper.createObjectNode());
+        return root;
+    }
+
+    @Transactional
+    public void putRoomTag(AuthContext ctx, String targetUserId, String roomId, String tag, JsonNode body) {
+        if (!ctx.userId().equals(idUtil.normalizeUserId(targetUserId))) {
+            throw MatrixException.forbidden("Cannot write another user's room tags");
+        }
+        if (tag == null || tag.isBlank()) {
+            throw MatrixException.badRequest("M_INVALID_PARAM", "Tag name must not be blank");
+        }
+        JsonNode current = getRoomTags(ctx, targetUserId, roomId);
+        ObjectNode root = (current instanceof ObjectNode obj) ? obj.deepCopy() : jsonMapper.createObjectNode();
+        ObjectNode tags = (root.get("tags") instanceof ObjectNode t) ? t : jsonMapper.createObjectNode();
+        tags.set(tag, (body != null && body.isObject()) ? body : jsonMapper.createObjectNode());
+        root.set("tags", tags);
+        putAccountData(ctx, targetUserId, roomId, "m.tag", root);
+    }
+
+    @Transactional
+    public void deleteRoomTag(AuthContext ctx, String targetUserId, String roomId, String tag) {
+        if (!ctx.userId().equals(idUtil.normalizeUserId(targetUserId))) {
+            throw MatrixException.forbidden("Cannot delete another user's room tags");
+        }
+        if (tag == null || tag.isBlank()) {
+            return;
+        }
+        JsonNode current = getRoomTags(ctx, targetUserId, roomId);
+        ObjectNode root = (current instanceof ObjectNode obj) ? obj.deepCopy() : jsonMapper.createObjectNode();
+        if (root.get("tags") instanceof ObjectNode tags) {
+            tags.remove(tag);
+            root.set("tags", tags);
+            putAccountData(ctx, targetUserId, roomId, "m.tag", root);
+        }
     }
 
     @Transactional

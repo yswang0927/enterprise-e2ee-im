@@ -19,7 +19,8 @@ public record MatrixProperties(
         Security security,
         Cluster cluster,
         Cache cache,
-        Maintenance maintenance
+        Maintenance maintenance,
+        Voip voip
 ) {
     public MatrixProperties {
         if (serverName == null || serverName.isBlank()) serverName = "im.local";
@@ -34,6 +35,7 @@ public record MatrixProperties(
         if (cluster == null) cluster = new Cluster("local", "matrix-enterprise-im", 5701, "tcp-ip", List.of("127.0.0.1"));
         if (cache == null) cache = new Cache(600, 10_000, 300);
         if (maintenance == null) maintenance = new Maintenance(24, 24, 30, 30, 180, 0, 365, 2000);
+        if (voip == null) voip = new Voip(List.of(), "", 86400L);
     }
 
     public record Security(
@@ -103,6 +105,20 @@ public record MatrixProperties(
             if (eventArchiveRetentionDays < 0) eventArchiveRetentionDays = 0;
             if (auditLogRetentionDays < 0) auditLogRetentionDays = 0;
             if (cleanupBatchSize <= 0) cleanupBatchSize = 2000;
+        }
+    }
+
+    public record Voip(
+            List<String> turnUris,
+            String turnSharedSecret,
+            long turnTtlSeconds
+    ) {
+        public Voip {
+            turnUris = (turnUris == null)
+                    ? List.of()
+                    : turnUris.stream().filter(u -> u != null && !u.isBlank()).map(String::trim).toList();
+            if (turnSharedSecret == null) turnSharedSecret = "";
+            if (turnTtlSeconds <= 0) turnTtlSeconds = 86400L;
         }
     }
 }

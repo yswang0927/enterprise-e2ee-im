@@ -98,3 +98,7 @@ matrix:
     event-archive-retention-days: 0
     audit-log-retention-days: 365
     cleanup-batch-size: 2000
+  voip:
+    turn-uris: []          # 可选 coturn / STUN 地址，如 ["turn:turn.example.com:3478?transport=udp"]
+    turn-shared-secret: "" # 可选 coturn static-auth-secret，配置后自动签发 HMAC-SHA1 临时凭证
+    turn-ttl-seconds: 86400

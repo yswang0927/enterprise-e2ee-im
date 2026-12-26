@@ -1,6 +1,9 @@
 package com.enterprise.matrix.config;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -69,5 +72,17 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addViewController("/admin/users").setViewName("forward:/admin.html");
         registry.addViewController("/admin/audit-logs").setViewName("forward:/admin.html");
         registry.addViewController("/admin/rooms").setViewName("forward:/admin.html");
+    }
+
+    /**
+     * Matrix Megolm session IDs (and some event/key IDs) are Base64 strings that can contain '/'.
+     * Clients URL-encode '/' as '%2F' in path segments (e.g. /room_keys/keys/{roomId}/{sessionId}).
+     * Configure Tomcat to pass '%2F' through so Spring MVC decodes @PathVariable cleanly instead of returning 400.
+     */
+    @Bean
+    public WebServerFactoryCustomizer<TomcatServletWebServerFactory> tomcatEncodedSlashCustomizer() {
+        return factory -> factory.addConnectorCustomizers(
+                connector -> connector.setEncodedSolidusHandling("passthrough")
+        );
     }
 }

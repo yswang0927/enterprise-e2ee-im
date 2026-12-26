@@ -325,7 +325,7 @@ export default function ProfileModal({
                 <Icon icon="shield" size={13} /> 端到端加密
               </span>
               <span className="wc-prof-row-val">
-                <Tag minimal intent={Intent.SUCCESS} icon="lock">Rust Crypto 已就绪</Tag>
+                <Tag minimal intent={Intent.SUCCESS} icon="lock">已就绪</Tag>
               </span>
             </div>
           </div>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as sdk from 'matrix-js-sdk';
+import { Button, Callout, Dialog, DialogBody, DialogFooter, Intent, TextArea } from '@blueprintjs/core';
 import {
   encryptAttachment,
   decryptAttachment,
@@ -264,6 +265,7 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
   const decryptedBufRef = useRef(null);
 
   const isImage = content.msgtype === 'm.image';
+  const isAudio = content.msgtype === 'm.audio';
   const encryptedFile = content.file;
   const encryptedFileJson = encryptedFile ? JSON.stringify(encryptedFile) : '';
   const mxcUrl = encryptedFile ? encryptedFile.url : content.url;
@@ -325,6 +327,21 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
         )}
         <div className="media-caption">
           {fileName} {fileSize ? `(${formatFileSize(fileSize)})` : ''}
+        </div>
+      </div>
+    );
+  }
+
+  if (isAudio) {
+    return (
+      <div className="media-audio-wrap">
+        {loading || !objectUrl ? (
+          <div className="media-loading">正在解密语音...</div>
+        ) : (
+          <audio controls src={objectUrl} className="media-audio-player" />
+        )}
+        <div className="media-caption">
+          🎤 {fileName} {fileSize ? `(${formatFileSize(fileSize)})` : ''}
         </div>
       </div>
     );
@@ -415,6 +432,7 @@ export default function App() {
   const [modalMode, setModalMode] = useState(null); // 'show-key' | 'restore-key' | null
   const [generatedRecoveryKey, setGeneratedRecoveryKey] = useState('');
   const [restoreKeyInput, setRestoreKeyInput] = useState('');
+  const [recoveryCopied, setRecoveryCopied] = useState(false);
 
   // Reply 引用状态与跨页历史引用缓存
   const [replyingTo, setReplyingTo] = useState(null); // { roomId, eventId, sender, preview } | null
@@ -519,16 +537,33 @@ export default function App() {
     setMutedRoomIds(nextMuted);
   }, []);
 
-  const refreshBackupStatus = useCallback(async (cli) => {
+  const refreshBackupStatus = useCallback(async (cli, { promptIfMissing = false } = {}) => {
     try {
       const cryptoApi = cli?.getCrypto?.();
       if (!cryptoApi) return;
-      let ver = await cryptoApi.getActiveSessionBackupVersion();
-      if (!ver && typeof cryptoApi.getKeyBackupInfo === 'function') {
-        const info = await cryptoApi.getKeyBackupInfo().catch(() => null);
-        ver = info?.version || null;
+      const activeVer = await cryptoApi.getActiveSessionBackupVersion().catch(() => null);
+      const info = typeof cryptoApi.getKeyBackupInfo === 'function'
+        ? await cryptoApi.getKeyBackupInfo().catch(() => null)
+        : null;
+      const serverVer = info?.version || null;
+      setBackupVersion(activeVer || serverVer || null);
+
+      if (promptIfMissing && !meRef.current?.memoryMode) {
+        const uid = meRef.current?.userId || '';
+        const dismissKey = `im_backup_prompt_dismissed_${uid}`;
+        let dismissed = false;
+        try {
+          dismissed = sessionStorage.getItem(dismissKey) === '1';
+        } catch (_) {}
+
+        if (!dismissed) {
+          if (!activeVer && !serverVer) {
+            setModalMode((cur) => cur || 'prompt-setup-backup');
+          } else if (serverVer && !activeVer) {
+            setModalMode((cur) => cur || 'prompt-restore-backup');
+          }
+        }
       }
-      setBackupVersion(ver || null);
     } catch (_) {
       setBackupVersion(null);
     }
@@ -752,6 +787,7 @@ export default function App() {
   const uploadAndSendFileNow = useCallback(async (cli, roomId, file) => {
     const isEncryptedRoom = cli.isRoomEncrypted(roomId);
     const isImage = file.type.startsWith('image/');
+    const isAudio = file.type.startsWith('audio/');
     const info = {
       mimetype: file.type || 'application/octet-stream',
       size: file.size
@@ -770,7 +806,7 @@ export default function App() {
       });
       fileMeta.url = uploadRes.content_uri;
       msgContent = {
-        msgtype: isImage ? 'm.image' : 'm.file',
+        msgtype: isImage ? 'm.image' : isAudio ? 'm.audio' : 'm.file',
         body: file.name,
         filename: file.name,
         info,
@@ -782,7 +818,7 @@ export default function App() {
         name: file.name
       });
       msgContent = {
-        msgtype: isImage ? 'm.image' : 'm.file',
+        msgtype: isImage ? 'm.image' : isAudio ? 'm.audio' : 'm.file',
         body: file.name,
         filename: file.name,
         info,
@@ -791,7 +827,7 @@ export default function App() {
     }
 
     await cli.sendMessage(roomId, msgContent);
-    addLog(`已发送${isEncryptedRoom ? '加密' : ''}${isImage ? '图片' : '文件'}: ${file.name}`, 'ok');
+    addLog(`已发送${isEncryptedRoom ? '加密' : ''}${isImage ? '图片' : isAudio ? '语音' : '文件'}: ${file.name}`, 'ok');
   }, [addLog]);
 
   const flushOutboxForRoom = useCallback(async (roomId) => {
@@ -957,7 +993,7 @@ export default function App() {
         const fromCache = Boolean(data?.fromCache);
         addLog(fromCache ? '已从本地 IndexedDB 缓存恢复房间列表' : 'Initial /sync 完成 (PREPARED)', 'ok');
         refreshRooms(cli);
-        refreshBackupStatus(cli);
+        refreshBackupStatus(cli, { promptIfMissing: true });
         flushAllOutboxes();
         requestNotificationPermission();
 
@@ -1786,6 +1822,7 @@ export default function App() {
       }, 250);
     } catch (err) {
       addLog(`拉人失败: ${err.message}`, 'err');
+      throw err;
     }
   };
 
@@ -1794,8 +1831,29 @@ export default function App() {
     try {
       await client.kick(currentRoomId, targetUserId.trim(), 'Removed by admin');
       addLog(`已移出 ${targetUserId.trim()}，matrix-js-sdk 将自动轮换 Megolm 群密钥`, 'warn');
+      setTimeout(() => {
+        refreshRooms(client);
+        refreshCurrentRoomE2eeHint(client, currentRoomId, { force: true });
+      }, 250);
     } catch (err) {
       addLog(`踢人失败: ${err.message}`, 'err');
+      throw err;
+    }
+  };
+
+  const leaveCurrentRoom = async (roomId) => {
+    if (!client || !roomId) return;
+    try {
+      await client.leave(roomId);
+      addLog(`已退出会话 ${roomId}`, 'warn');
+      setDrawerOpen(false);
+      if (currentRoomId === roomId) {
+        setCurrentRoomId(null);
+      }
+      refreshRooms(client);
+    } catch (err) {
+      addLog(`退出会话失败: ${err.message}`, 'err');
+      throw err;
     }
   };
 
@@ -1938,9 +1996,11 @@ export default function App() {
   };
 
   const handleFileSelected = async (e) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    await uploadFileDirect(file);
+    for (const file of files) {
+      await uploadFileDirect(file);
+    }
   };
 
   const QUICK_REACTIONS = ['👍', '❤️', '😂', '😍'];
@@ -2298,6 +2358,7 @@ export default function App() {
               onToggleMute={() => toggleMuteRoom(currentRoom.roomId)}
               onInviteUser={inviteMemberToRoom}
               onKickUser={kickMember}
+              onLeaveRoom={leaveCurrentRoom}
               onClose={() => setDrawerOpen(false)}
             />
           )}
@@ -2362,57 +2423,189 @@ export default function App() {
         />
       )}
 
+      {modalMode === 'prompt-setup-backup' && (
+        <Dialog
+          isOpen
+          onClose={() => {
+            try {
+              sessionStorage.setItem(`im_backup_prompt_dismissed_${me?.userId || ''}`, '1');
+            } catch (_) {}
+            setModalMode(null);
+          }}
+          title="建议开启端到端加密密钥备份"
+          icon="shield"
+          style={{ width: '440px', maxWidth: '92vw' }}
+        >
+          <DialogBody>
+            <Callout intent={Intent.WARNING} icon="warning-sign" style={{ marginBottom: '12px' }}>
+              检测到当前账号在服务端尚未开启密钥备份。
+            </Callout>
+            <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#374151', margin: 0 }}>
+              开启后系统会为您生成一把恢复密钥（Recovery Key），并将本机的历史 Megolm 会话密钥加密备份到服务端。以后更换电脑或重新登录时，输入恢复密钥即可解密历史消息。
+            </p>
+          </DialogBody>
+          <DialogFooter
+            actions={
+              <>
+                <Button
+                  text="暂不开启"
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem(`im_backup_prompt_dismissed_${me?.userId || ''}`, '1');
+                    } catch (_) {}
+                    setModalMode(null);
+                  }}
+                />
+                <Button
+                  intent={Intent.PRIMARY}
+                  icon="shield"
+                  loading={backupBusy}
+                  text="立即开启备份"
+                  onClick={handleSetupKeyBackup}
+                />
+              </>
+            }
+          />
+        </Dialog>
+      )}
+
+      {modalMode === 'prompt-restore-backup' && (
+        <Dialog
+          isOpen
+          onClose={() => {
+            try {
+              sessionStorage.setItem(`im_backup_prompt_dismissed_${me?.userId || ''}`, '1');
+            } catch (_) {}
+            setModalMode(null);
+          }}
+          title="恢复历史加密消息密钥"
+          icon="key"
+          style={{ width: '440px', maxWidth: '92vw' }}
+        >
+          <DialogBody>
+            <Callout intent={Intent.PRIMARY} icon="info-sign" style={{ marginBottom: '12px' }}>
+              检测到服务端已有您的密钥备份，但当前新设备尚未解锁。
+            </Callout>
+            <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#374151', margin: 0 }}>
+              输入您之前保存的恢复密钥（Recovery Key），即可从服务端拉取历史会话密钥并自动解密历史消息。
+            </p>
+          </DialogBody>
+          <DialogFooter
+            actions={
+              <>
+                <Button
+                  text="稍后再说"
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem(`im_backup_prompt_dismissed_${me?.userId || ''}`, '1');
+                    } catch (_) {}
+                    setModalMode(null);
+                  }}
+                />
+                <Button
+                  intent={Intent.PRIMARY}
+                  icon="key"
+                  text="立即输入恢复密钥"
+                  onClick={() => setModalMode('restore-key')}
+                />
+              </>
+            }
+          />
+        </Dialog>
+      )}
+
       {/* Recovery Key Modal */}
       {modalMode === 'show-key' && (
-        <div className="modal-backdrop">
-          <div className="modal-card">
-            <h3>请妥善保存您的恢复密钥 (Recovery Key)</h3>
-            <p className="modal-desc">
-              换新设备或清空浏览器缓存后，需要输入此密钥才能解密历史加密消息。服务端不保存此明文密钥。
-            </p>
+        <Dialog
+          isOpen
+          onClose={() => {
+            setRecoveryCopied(false);
+            setModalMode(null);
+          }}
+          title="请妥善保存您的恢复密钥 (Recovery Key)"
+          icon="key"
+          style={{ width: '460px', maxWidth: '92vw' }}
+        >
+          <DialogBody>
+            <Callout intent={Intent.WARNING} icon="warning-sign" style={{ marginBottom: '12px' }}>
+              换新设备或清空本地缓存后，需要输入此密钥才能解密历史加密消息。服务端不保存此明文密钥。
+            </Callout>
             <div className="recovery-key-box">{generatedRecoveryKey}</div>
-            <div className="modal-actions">
-              <button
-                className="btn-xs primary"
-                onClick={() => {
-                  navigator.clipboard?.writeText(generatedRecoveryKey);
-                  addLog('恢复密钥已复制到剪贴板', 'ok');
-                }}
-              >
-                复制密钥
-              </button>
-              <button className="btn-xs" onClick={() => setModalMode(null)}>
-                我已保存
-              </button>
-            </div>
-          </div>
-        </div>
+            {recoveryCopied && (
+              <Callout intent={Intent.SUCCESS} icon="tick" style={{ marginTop: '10px' }}>
+                恢复密钥已复制到剪贴板，请妥善保存！
+              </Callout>
+            )}
+          </DialogBody>
+          <DialogFooter
+            actions={
+              <>
+                <Button
+                  intent={recoveryCopied ? Intent.SUCCESS : Intent.PRIMARY}
+                  icon={recoveryCopied ? 'tick' : 'clipboard'}
+                  text={recoveryCopied ? '已复制' : '复制密钥'}
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard?.writeText(generatedRecoveryKey);
+                    } catch (_) {
+                      // Fallback for restricted contexts
+                    }
+                    setRecoveryCopied(true);
+                    addLog('恢复密钥已复制到剪贴板', 'ok');
+                    setTimeout(() => setRecoveryCopied(false), 3000);
+                  }}
+                />
+                <Button
+                  icon="tick"
+                  text="我已保存"
+                  onClick={() => {
+                    setRecoveryCopied(false);
+                    setModalMode(null);
+                  }}
+                />
+              </>
+            }
+          />
+        </Dialog>
       )}
 
       {modalMode === 'restore-key' && (
-        <div className="modal-backdrop">
-          <form className="modal-card" onSubmit={handleRestoreKeyBackup}>
-            <h3>输入恢复密钥 (Recovery Key)</h3>
-            <p className="modal-desc">
-              输入之前保存的 Recovery Key，从服务端拉取并解密备份的 Megolm 历史会话密钥。
-            </p>
-            <textarea
-              className="recovery-input"
-              rows={3}
-              placeholder="例如: EsTc xxxx xxxx ..."
-              value={restoreKeyInput}
-              onChange={(e) => setRestoreKeyInput(e.target.value)}
+        <Dialog
+          isOpen
+          onClose={() => setModalMode(null)}
+          title="输入恢复密钥 (Recovery Key)"
+          icon="key"
+          style={{ width: '460px', maxWidth: '92vw' }}
+        >
+          <form onSubmit={handleRestoreKeyBackup}>
+            <DialogBody>
+              <Callout intent={Intent.PRIMARY} icon="info-sign" style={{ marginBottom: '12px' }}>
+                输入之前保存的 Recovery Key，从服务端拉取并解密备份的 Megolm 历史会话密钥。
+              </Callout>
+              <TextArea
+                fill
+                rows={3}
+                placeholder="例如: EsTc xxxx xxxx ..."
+                value={restoreKeyInput}
+                onChange={(e) => setRestoreKeyInput(e.target.value)}
+                autoFocus
+              />
+            </DialogBody>
+            <DialogFooter
+              actions={
+                <>
+                  <Button text="取消" onClick={() => setModalMode(null)} />
+                  <Button
+                    type="submit"
+                    intent={Intent.PRIMARY}
+                    loading={backupBusy}
+                    text="确认恢复"
+                  />
+                </>
+              }
             />
-            <div className="modal-actions">
-              <button type="button" className="btn-xs" onClick={() => setModalMode(null)}>
-                取消
-              </button>
-              <button type="submit" className="btn-xs primary" disabled={backupBusy}>
-                {backupBusy ? '正在恢复...' : '确认恢复'}
-              </button>
-            </div>
           </form>
-        </div>
+        </Dialog>
       )}
     </div>
   );

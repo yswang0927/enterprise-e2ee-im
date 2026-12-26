@@ -318,4 +318,36 @@ public class AuthController {
         authService.putAccountData(ctx, userId, roomId, type, body);
         return Map.of();
     }
+
+    @GetMapping("/user/{userId}/rooms/{roomId}/tags")
+    public JsonNode getRoomTags(
+            @RequestAttribute(AuthContext.REQUEST_ATTR) AuthContext ctx,
+            @PathVariable String userId,
+            @PathVariable String roomId
+    ) {
+        return authService.getRoomTags(ctx, userId, roomId);
+    }
+
+    @PutMapping("/user/{userId}/rooms/{roomId}/tags/{tag}")
+    public Map<String, Object> putRoomTag(
+            @RequestAttribute(AuthContext.REQUEST_ATTR) AuthContext ctx,
+            @PathVariable String userId,
+            @PathVariable String roomId,
+            @PathVariable String tag,
+            @RequestBody(required = false) JsonNode body
+    ) {
+        authService.putRoomTag(ctx, userId, roomId, tag, body);
+        return Map.of();
+    }
+
+    @DeleteMapping("/user/{userId}/rooms/{roomId}/tags/{tag}")
+    public Map<String, Object> deleteRoomTag(
+            @RequestAttribute(AuthContext.REQUEST_ATTR) AuthContext ctx,
+            @PathVariable String userId,
+            @PathVariable String roomId,
+            @PathVariable String tag
+    ) {
+        authService.deleteRoomTag(ctx, userId, roomId, tag);
+        return Map.of();
+    }
 }
