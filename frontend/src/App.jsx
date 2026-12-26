@@ -458,6 +458,7 @@ export default function App() {
   const expectedRoomPeersRef = useRef({});
   const roomE2eeHintRef = useRef(null);
   const lastHintRecheckAtRef = useRef(0);
+  const lastSentReceiptRef = useRef({});
 
   useEffect(() => {
     currentRoomRef.current = currentRoomId;
@@ -520,6 +521,31 @@ export default function App() {
     setLogs((prev) => [...prev.slice(-200), { id: Math.random(), time, msg, level }]);
   }, []);
 
+  const markRoomAsRead = useCallback(async (cli, roomOrId) => {
+    if (!cli || !roomOrId) return;
+    const roomObj = typeof roomOrId === 'string' ? cli.getRoom(roomOrId) : roomOrId;
+    if (!roomObj) return;
+    const events = roomObj.getLiveTimeline?.()?.getEvents?.() || [];
+    let latestServerEv = null;
+    for (let i = events.length - 1; i >= 0; i--) {
+      const ev = events[i];
+      const id = ev?.getId?.();
+      if (id && id.startsWith('$')) {
+        latestServerEv = ev;
+        break;
+      }
+    }
+    if (!latestServerEv) return;
+    const evId = latestServerEv.getId();
+    if (lastSentReceiptRef.current[roomObj.roomId] === evId) return;
+    lastSentReceiptRef.current[roomObj.roomId] = evId;
+    try {
+      await cli.sendReadReceipt(latestServerEv);
+    } catch (_) {
+      delete lastSentReceiptRef.current[roomObj.roomId];
+    }
+  }, []);
+
   const refreshRooms = useCallback((cli) => {
     if (!cli) return;
     const all = cli.getRooms();
@@ -527,6 +553,7 @@ export default function App() {
     const invited = all.filter((r) => r.getMyMembership() === 'invite');
     const nextPinned = new Set();
     const nextMuted = new Set();
+    const myUid = meRef.current?.userId || cli.getUserId?.();
     for (const r of joined) {
       if (r.tags?.['m.favourite']) nextPinned.add(r.roomId);
       if (r.getAccountData?.('im.mute')?.getContent?.()?.muted) nextMuted.add(r.roomId);
@@ -535,6 +562,37 @@ export default function App() {
     setInvites([...invited]);
     setPinnedRoomIds(nextPinned);
     setMutedRoomIds(nextMuted);
+
+    setUnreadMap((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const r of joined) {
+        const isCurrentVisible = r.roomId === currentRoomRef.current && !document.hidden;
+        if (isCurrentVisible) {
+          if (next[r.roomId]) {
+            delete next[r.roomId];
+            changed = true;
+          }
+          continue;
+        }
+        const serverUnread = Number(r.getUnreadNotificationCount?.('total') ?? r.getUnreadNotificationCount?.() ?? 0);
+        const events = r.getLiveTimeline?.()?.getEvents?.() || [];
+        const lastEv = events.length > 0 ? events[events.length - 1] : null;
+        const readUpToId = myUid ? r.getEventReadUpTo?.(myUid) : null;
+        const isReadOnOtherDevice = Boolean(readUpToId && lastEv && readUpToId === lastEv.getId());
+
+        if (isReadOnOtherDevice || serverUnread === 0) {
+          if (next[r.roomId]) {
+            delete next[r.roomId];
+            changed = true;
+          }
+        } else if (serverUnread > 0 && next[r.roomId] !== serverUnread) {
+          next[r.roomId] = serverUnread;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
   }, []);
 
   const refreshBackupStatus = useCallback(async (cli, { promptIfMissing = false } = {}) => {
@@ -1082,6 +1140,9 @@ export default function App() {
         const isRoomMuted = Boolean(room.getAccountData?.('im.mute')?.getContent?.()?.muted);
         if (room.roomId === currentRoomRef.current) {
           setTimelineVersion((v) => v + 1);
+          if (!document.hidden && event.getSender() !== session.userId) {
+            void markRoomAsRead(cli, room);
+          }
           if (!isEdit && event.getSender() !== session.userId && document.hidden && !isRoomMuted) {
             if (type === 'm.room.encrypted') {
               liveEncryptedNotified.add(event.getId());
@@ -1129,6 +1190,22 @@ export default function App() {
         if (room.roomId === currentRoomRef.current) {
           setTimelineVersion((v) => v + 1);
         }
+      }
+    });
+
+    cli.on(sdk.RoomEvent.Receipt, (_event, room) => {
+      if (!room) return;
+      const myReadId = room.getEventReadUpTo?.(session.userId);
+      const events = room.getLiveTimeline?.()?.getEvents?.() || [];
+      const lastEv = events.length > 0 ? events[events.length - 1] : null;
+      const serverUnread = Number(room.getUnreadNotificationCount?.('total') ?? room.getUnreadNotificationCount?.() ?? 0);
+      if ((myReadId && lastEv && myReadId === lastEv.getId()) || serverUnread === 0) {
+        setUnreadMap((prev) => {
+          if (!prev[room.roomId]) return prev;
+          const next = { ...prev };
+          delete next[room.roomId];
+          return next;
+        });
       }
     });
 
@@ -1632,9 +1709,32 @@ export default function App() {
     });
     setTimelineVersion((v) => v + 1);
     if (client && me) {
+      void markRoomAsRead(client, roomId);
       refreshCurrentRoomE2eeHint(client, roomId, { force: true });
     }
   };
+
+  useEffect(() => {
+    const handleFocusOrVisible = () => {
+      if (document.hidden) return;
+      const rid = currentRoomRef.current;
+      const cli = clientRef.current;
+      if (!rid || !cli) return;
+      setUnreadMap((prev) => {
+        if (!prev[rid]) return prev;
+        const next = { ...prev };
+        delete next[rid];
+        return next;
+      });
+      void markRoomAsRead(cli, rid);
+    };
+    window.addEventListener('focus', handleFocusOrVisible);
+    document.addEventListener('visibilitychange', handleFocusOrVisible);
+    return () => {
+      window.removeEventListener('focus', handleFocusOrVisible);
+      document.removeEventListener('visibilitychange', handleFocusOrVisible);
+    };
+  }, [markRoomAsRead]);
 
   const openRoomRef = useRef(openRoom);
   openRoomRef.current = openRoom;
