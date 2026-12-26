@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Button, Callout, Divider, HTMLSelect, Intent, Switch, Tag } from '@blueprintjs/core';
+import { useResizable } from './useResizable.js';
 
 export default function RoomDrawer({
   room,
@@ -17,6 +18,13 @@ export default function RoomDrawer({
   const [inviteTarget, setInviteTarget] = useState('');
   const [busyAction, setBusyAction] = useState(false);
   const [actionError, setActionError] = useState('');
+  const { size: drawerWidth, onMouseDown: onResizeMouseDown } = useResizable({
+    storageKey: 'wc_room_drawer_width',
+    defaultSize: 280,
+    min: 240,
+    max: 460,
+    direction: 'left'
+  });
 
   if (!room) return null;
 
@@ -72,7 +80,8 @@ export default function RoomDrawer({
   };
 
   return (
-    <aside className="wc-drawer">
+    <aside className="wc-drawer" style={{ width: `${drawerWidth}px` }}>
+      <div className="wc-resize-handle-left" onMouseDown={onResizeMouseDown} title="拖拽调整宽度" />
       <div className="sec-head">
         <span>会话详情</span>
         <Button small minimal icon="cross" onClick={onClose} />

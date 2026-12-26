@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Virtuoso } from 'react-virtuoso';
 import { Button, Callout, Icon, Intent, NonIdealState, Popover, Position, Tag, TextArea } from '@blueprintjs/core';
 import UserAvatar from './UserAvatar.jsx';
+import { useResizable } from './useResizable.js';
 
 const COMPOSER_EMOJIS = [
   '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣',
@@ -93,6 +94,13 @@ export default function ChatPanel({
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [voiceError, setVoiceError] = useState('');
+  const { size: composerHeight, onMouseDown: onComposerResizeMouseDown } = useResizable({
+    storageKey: 'wc_composer_height',
+    defaultSize: 168,
+    min: 120,
+    max: 400,
+    direction: 'top'
+  });
 
   const textareaRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -547,7 +555,7 @@ export default function ChatPanel({
                   <Button
                     small
                     minimal
-                    icon="undo"
+                    icon="nest"
                     title="回复此消息"
                     onClick={() =>
                       onSetReplyingTo({
@@ -571,7 +579,7 @@ export default function ChatPanel({
                     <Button
                       small
                       minimal
-                      icon="trash"
+                      icon="undo"
                       intent={Intent.DANGER}
                       title="撤回消息"
                       onClick={() => onRedactMessage(evId)}
@@ -633,7 +641,7 @@ export default function ChatPanel({
               <Tag minimal intent={Intent.PRIMARY} style={{ marginLeft: '8px' }}>置顶</Tag>
             )}
             {isMuted && (
-              <Tag minimal style={{ marginLeft: '6px' }}>免打扰</Tag>
+              <Tag minimal intent={Intent.WARNING} style={{ marginLeft: '6px' }}>免打扰</Tag>
             )}
           </div>
           <div className="chat-sub">
@@ -696,6 +704,7 @@ export default function ChatPanel({
           intent={roomE2eeHint.type === 'warn' ? Intent.WARNING : Intent.PRIMARY}
           icon={roomE2eeHint.type === 'warn' ? 'warning-sign' : 'info-sign'}
           className="wc-e2ee-callout"
+          compact={true}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '12px' }}>
@@ -727,7 +736,16 @@ export default function ChatPanel({
         </div>
       )}
 
-      <form className="wc-composer-box" onSubmit={onSendMessage}>
+      <form
+        className="wc-composer-box"
+        style={{ height: `${composerHeight}px` }}
+        onSubmit={onSendMessage}
+      >
+        <div
+          className="wc-resize-handle-top"
+          onMouseDown={onComposerResizeMouseDown}
+          title="拖拽调整输入区高度"
+        />
         <input
           ref={imageInputRef}
           type="file"

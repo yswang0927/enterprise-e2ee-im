@@ -162,7 +162,7 @@ body {
   font-size: 13px;
   font-weight: 600;
   color: #374151;
-  background: #fff;
+  background: var(--bp-palette-light-gray-5);
   border-bottom: 1px solid #e5e7eb;
   display: flex;
   justify-content: space-between;
@@ -244,7 +244,7 @@ body {
   min-height: 56px;
   flex-shrink: 0;
   padding: 0 20px;
-  background: #fff;
+  background: var(--bp-palette-light-gray-5);
   border-bottom: 1px solid #e5e7eb;
   display: flex;
   justify-content: space-between;
@@ -742,7 +742,7 @@ body {
   height: 100vh;
   width: 100vw;
   overflow: hidden;
-  background: #f3f4f6;
+  background: #1E293C;
 }
 
 .wc-rail {
@@ -839,9 +839,6 @@ body {
 
 .wc-e2ee-callout {
   border-radius: 0 !important;
-  padding-top: 7px !important;
-  padding-bottom: 7px !important;
-  padding-right: 14px !important;
 }
 
 .wc-messages-layout,
@@ -849,7 +846,10 @@ body {
   flex: 1;
   display: flex;
   min-width: 0;
-  height: 100vh;
+  height: calc(100vh - 20px);
+  margin: 10px 10px 0 0;
+  border-radius: 12px;
+  overflow: hidden;
 }
 
 .wc-list-pane {
@@ -867,7 +867,7 @@ body {
   min-height: 56px;
   flex-shrink: 0;
   padding: 0 12px;
-  background: #fff;
+  background: var(--bp-palette-light-gray-5);
   border-bottom: 1px solid #e5e7eb;
   display: flex;
   gap: 8px;
@@ -1768,7 +1768,7 @@ body {
 
 /* ==================== Multi-line Composer & Audio ==================== */
 .wc-composer-box {
-  background: #fff;
+  background: var(--bp-palette-light-gray-5);
   border-top: 1px solid #e5e7eb;
   padding: 6px 14px 10px;
   display: flex;
@@ -1843,7 +1843,7 @@ body {
 
 /* ==================== Multi-line Composer & Audio ==================== */
 .wc-composer-box {
-  background: #fff;
+  background: var(--bp-palette-light-gray-5);
   border-top: 1px solid #e5e7eb;
   padding: 6px 14px 10px;
   display: flex;
@@ -2086,4 +2086,62 @@ body {
 .wc-dept-sticky {
   background: #f9fafb;
   border-bottom: 1px solid #f3f4f6;
+}
+
+/* ==================== Resizable Handles & Composer Flex ==================== */
+.wc-list-pane,
+.wc-drawer {
+  position: relative;
+}
+
+.wc-resize-handle-right {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 5px;
+  cursor: col-resize;
+  z-index: 30;
+  transition: background 0.15s ease;
+}
+
+.wc-resize-handle-left {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 5px;
+  cursor: col-resize;
+  z-index: 30;
+  transition: background 0.15s ease;
+}
+
+.wc-resize-handle-right:hover,
+.wc-resize-handle-left:hover {
+  background: rgba(37, 99, 235, 0.35);
+}
+
+.wc-composer-box {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.wc-resize-handle-top {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  cursor: row-resize;
+  z-index: 30;
+  transition: background 0.15s ease;
+}
+
+.wc-resize-handle-top:hover {
+  background: rgba(37, 99, 235, 0.35);
+}
+
+.wc-composer-textarea {
+  flex: 1;
+  min-height: 0;
 }

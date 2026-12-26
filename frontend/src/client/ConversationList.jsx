@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Button, Callout, Icon, InputGroup, Intent, NonIdealState, Tag } from '@blueprintjs/core';
+import { useResizable } from './useResizable.js';
 
 function formatTimeShort(ts) {
   if (!ts) return '';
@@ -25,6 +26,13 @@ export default function ConversationList({
   onOpenCreateGroup
 }) {
   const [search, setSearch] = useState('');
+  const { size: paneWidth, onMouseDown: onResizeMouseDown } = useResizable({
+    storageKey: 'wc_conv_list_width',
+    defaultSize: 280,
+    min: 220,
+    max: 440,
+    direction: 'right'
+  });
 
   const sortedRooms = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -69,7 +77,8 @@ export default function ConversationList({
   };
 
   return (
-    <aside className="wc-list-pane">
+    <aside className="wc-list-pane" style={{ width: `${paneWidth}px` }}>
+      <div className="wc-resize-handle-right" onMouseDown={onResizeMouseDown} title="拖拽调整宽度" />
       <div className="wc-list-header">
         <InputGroup
           leftIcon="search"

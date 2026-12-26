@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { GroupedVirtuoso } from 'react-virtuoso';
 import { Button, Card, Elevation, InputGroup, Intent, NonIdealState, Tag } from '@blueprintjs/core';
+import { useResizable } from './useResizable.js';
 
 export default function ContactsView({
   directory,
@@ -9,6 +10,13 @@ export default function ContactsView({
 }) {
   const [search, setSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState(null);
+  const { size: paneWidth, onMouseDown: onResizeMouseDown } = useResizable({
+    storageKey: 'wc_contacts_list_width',
+    defaultSize: 280,
+    min: 220,
+    max: 440,
+    direction: 'right'
+  });
 
   const { groups, groupCounts, flatUsers } = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -41,7 +49,8 @@ export default function ContactsView({
 
   return (
     <div className="wc-contacts-layout">
-      <aside className="wc-list-pane">
+      <aside className="wc-list-pane" style={{ width: `${paneWidth}px` }}>
+        <div className="wc-resize-handle-right" onMouseDown={onResizeMouseDown} title="拖拽调整宽度" />
         <div className="wc-list-header">
           <InputGroup
             leftIcon="search"
@@ -49,7 +58,6 @@ export default function ContactsView({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             fill
-            small
             rightElement={
               search ? <Button minimal icon="cross" onClick={() => setSearch('')} /> : undefined
             }
@@ -57,7 +65,6 @@ export default function ContactsView({
           <Button
             icon="plus"
             intent={Intent.PRIMARY}
-            small
             onClick={onOpenCreateGroup}
             title="发起群聊"
           />
