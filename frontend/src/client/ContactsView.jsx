@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { GroupedVirtuoso } from 'react-virtuoso';
 import { Button, Card, Elevation, InputGroup, Intent, NonIdealState, Tag } from '@blueprintjs/core';
 
 export default function ContactsView({
@@ -9,7 +10,7 @@ export default function ContactsView({
   const [search, setSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState(null);
 
-  const grouped = useMemo(() => {
+  const { groups, groupCounts, flatUsers } = useMemo(() => {
     const q = search.trim().toLowerCase();
     const filtered = directory.filter((u) => {
       if (!q) return true;
@@ -26,7 +27,16 @@ export default function ContactsView({
       if (!map.has(dept)) map.set(dept, []);
       map.get(dept).push(u);
     }
-    return Array.from(map.entries());
+
+    const groupNames = [];
+    const counts = [];
+    const users = [];
+    for (const [dept, list] of map.entries()) {
+      groupNames.push(dept);
+      counts.push(list.length);
+      users.push(...list);
+    }
+    return { groups: groupNames, groupCounts: counts, flatUsers: users };
   }, [directory, search]);
 
   return (
@@ -53,37 +63,41 @@ export default function ContactsView({
           />
         </div>
 
-        <div className="wc-conv-scroll">
-          {grouped.length === 0 ? (
+        <div className="wc-contacts-virtuoso-wrap">
+          {flatUsers.length === 0 ? (
             <div style={{ paddingTop: '48px' }}>
               <NonIdealState icon="people" title="暂无匹配联系人" />
             </div>
           ) : (
-            grouped.map(([dept, users]) => (
-              <div key={dept} className="wc-dept-group">
-                <div className="wc-dept-title">
-                  <span>{dept}</span>
-                  <Tag minimal round>{users.length}</Tag>
+            <GroupedVirtuoso
+              style={{ height: '100%', width: '100%' }}
+              groupCounts={groupCounts}
+              groupContent={(groupIndex) => (
+                <div className="wc-dept-title wc-dept-sticky">
+                  <span>{groups[groupIndex]}</span>
+                  <Tag minimal round>{groupCounts[groupIndex]}</Tag>
                 </div>
-                {users.map((u) => {
-                  const name = u.display_name || u.user_id;
-                  const ch = name.replace(/^@/, '').charAt(0).toUpperCase();
-                  return (
-                    <div
-                      key={u.user_id}
-                      className={`wc-contact-row ${selectedUser?.user_id === u.user_id ? 'active' : ''}`}
-                      onClick={() => setSelectedUser(u)}
-                    >
-                      <div className="wc-contact-avatar">{ch}</div>
-                      <div className="wc-contact-meta">
-                        <div className="wc-contact-name">{name}</div>
-                        <div className="wc-contact-id">{u.user_id}</div>
-                      </div>
+              )}
+              itemContent={(index) => {
+                const u = flatUsers[index];
+                if (!u) return null;
+                const name = u.display_name || u.user_id;
+                const chars = Array.from(name.replace(/^@/, '').trim());
+                const ch = (chars.pop() || '?').toUpperCase();
+                return (
+                  <div
+                    className={`wc-contact-row ${selectedUser?.user_id === u.user_id ? 'active' : ''}`}
+                    onClick={() => setSelectedUser(u)}
+                  >
+                    <div className="wc-contact-avatar">{ch}</div>
+                    <div className="wc-contact-meta">
+                      <div className="wc-contact-name">{name}</div>
+                      <div className="wc-contact-id">{u.user_id}</div>
                     </div>
-                  );
-                })}
-              </div>
-            ))
+                  </div>
+                );
+              }}
+            />
           )}
         </div>
       </aside>
@@ -92,7 +106,7 @@ export default function ContactsView({
         {selectedUser ? (
           <Card elevation={Elevation.TWO} className="wc-profile-card">
             <div className="wc-profile-avatar">
-              {(selectedUser.display_name || selectedUser.user_id).replace(/^@/, '').charAt(0).toUpperCase()}
+              {(Array.from((selectedUser.display_name || selectedUser.user_id).replace(/^@/, '').trim()).pop() || '?').toUpperCase()}
             </div>
             <h3>{selectedUser.display_name || selectedUser.user_id}</h3>
             <div className="wc-profile-id">{selectedUser.user_id}</div>

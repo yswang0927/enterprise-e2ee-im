@@ -1639,6 +1639,7 @@ export default function App() {
   const openRoomRef = useRef(openRoom);
   openRoomRef.current = openRoom;
   const jumpToMessageRef = useRef(null);
+  const virtuosoScrollToRef = useRef(null);
 
   useEffect(() => {
     const totalUnread = Object.values(unreadMap).reduce((sum, n) => sum + (Number(n) || 0), 0);
@@ -2127,6 +2128,14 @@ export default function App() {
 
   const jumpToMessage = (targetEventId) => {
     if (!targetEventId) return;
+    const scrolled = virtuosoScrollToRef.current?.(targetEventId);
+    if (scrolled) {
+      setHighlightedEventId(targetEventId);
+      setTimeout(() => {
+        setHighlightedEventId((cur) => (cur === targetEventId ? null : cur));
+      }, 1600);
+      return;
+    }
     const el = document.getElementById(`msg-${targetEventId}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2138,11 +2147,20 @@ export default function App() {
   };
   jumpToMessageRef.current = jumpToMessage;
 
-  const messageCount = messages.length;
-  const currentOutboxCount = (outboxByRoom[currentRoomId] || []).length;
-  useEffect(() => {
-    msgEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messageCount, currentOutboxCount, currentRoomId]);
+  const loadMoreHistoryForRoom = useCallback(async (roomObj) => {
+    if (!client || !roomObj) return false;
+    try {
+      const token = roomObj.getLiveTimeline?.()?.getPaginationToken?.('b');
+      if (!token) return false;
+      const beforeCount = roomObj.getLiveTimeline().getEvents().length;
+      await client.scrollback(roomObj, 50);
+      const afterCount = roomObj.getLiveTimeline().getEvents().length;
+      setTimelineVersion((v) => v + 1);
+      return afterCount > beforeCount;
+    } catch (_) {
+      return false;
+    }
+  }, [client]);
 
   if (!client) {
     if (restoringSession) {
@@ -2298,7 +2316,6 @@ export default function App() {
             inputText={inputText}
             uploading={uploading}
             fileInputRef={fileInputRef}
-            msgEndRef={msgEndRef}
             isPinned={currentRoom ? pinnedRoomIds.has(currentRoom.roomId) : false}
             isMuted={currentRoom ? mutedRoomIds.has(currentRoom.roomId) : false}
             drawerOpen={drawerOpen}
@@ -2314,6 +2331,10 @@ export default function App() {
                 accessToken={me.accessToken}
               />
             )}
+            onRegisterScrollToEvent={(fn) => {
+              virtuosoScrollToRef.current = fn;
+            }}
+            onLoadMoreHistory={loadMoreHistoryForRoom}
             onTogglePin={() => currentRoom && togglePinRoom(currentRoom.roomId)}
             onToggleMute={() => currentRoom && toggleMuteRoom(currentRoom.roomId)}
             onToggleDrawer={() => setDrawerOpen((v) => !v)}

@@ -77,7 +77,6 @@ export default function ConversationList({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           fill
-          small
           rightElement={
             search ? (
               <Button minimal icon="cross" onClick={() => setSearch('')} />
@@ -87,7 +86,6 @@ export default function ConversationList({
         <Button
           icon="plus"
           intent={Intent.PRIMARY}
-          small
           onClick={onOpenCreateGroup}
           title="发起端到端加密群聊"
         />

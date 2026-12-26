@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { Virtuoso } from 'react-virtuoso';
 import { Button, Callout, Icon, Intent, NonIdealState, Popover, Position, Tag, TextArea } from '@blueprintjs/core';
 import UserAvatar from './UserAvatar.jsx';
 
@@ -59,7 +60,6 @@ export default function ChatPanel({
   inputText,
   uploading,
   fileInputRef,
-  msgEndRef,
   isPinned,
   isMuted,
   drawerOpen,
@@ -69,6 +69,8 @@ export default function ChatPanel({
   stripReplyFallback,
   getEventPreview,
   renderMediaAttachment,
+  onRegisterScrollToEvent,
+  onLoadMoreHistory,
   onTogglePin,
   onToggleMute,
   onToggleDrawer,
@@ -94,6 +96,13 @@ export default function ChatPanel({
 
   const textareaRef = useRef(null);
   const imageInputRef = useRef(null);
+  const virtuosoRef = useRef(null);
+  const loadingHistoryRef = useRef(false);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [hasMoreHistory, setHasMoreHistory] = useState(true);
+  const [firstItemIndex, setFirstItemIndex] = useState(1_000_000);
+  const prevRoomIdRef = useRef(null);
+  const prevFirstMsgKeyRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const mediaStreamRef = useRef(null);
   const recordChunksRef = useRef([]);
@@ -253,6 +262,344 @@ export default function ChatPanel({
     }
   };
 
+  const timelineItems = useMemo(() => {
+    const GROUP_WINDOW_MS = 5 * 60 * 1000;
+    const items = [];
+    const len = messages.length;
+    for (let idx = 0; idx < len; idx++) {
+      const ev = messages[idx];
+      const evId = ev.getId();
+      const senderId = ev.getSender();
+      const msgTs = ev.getTs?.() || 0;
+      const prevEv = idx > 0 ? messages[idx - 1] : null;
+      const nextEv = idx < len - 1 ? messages[idx + 1] : null;
+      const prevTs = prevEv?.getTs?.() || 0;
+      const nextTs = nextEv?.getTs?.() || 0;
+
+      const showTimeDivider = !prevEv || (msgTs > 0 && prevTs > 0 && msgTs - prevTs > GROUP_WINDOW_MS);
+      const isGroupStart = !prevEv || prevEv.getSender() !== senderId || showTimeDivider;
+      const isGroupEnd =
+        !nextEv ||
+        nextEv.getSender() !== senderId ||
+        (nextTs > 0 && msgTs > 0 && nextTs - msgTs > GROUP_WINDOW_MS);
+
+      const groupPosClass =
+        isGroupStart && isGroupEnd
+          ? 'fb-single'
+          : isGroupStart
+            ? 'fb-first'
+            : isGroupEnd
+              ? 'fb-last'
+              : 'fb-mid';
+
+      items.push({
+        kind: 'event',
+        key: evId,
+        ev,
+        msgTs,
+        showTimeDivider,
+        isGroupStart,
+        isGroupEnd,
+        groupPosClass
+      });
+    }
+
+    for (const item of outboxItems) {
+      items.push({
+        kind: 'outbox',
+        key: `outbox-${item.id}`,
+        item
+      });
+    }
+    return items;
+  }, [messages, outboxItems]);
+
+  const timelineItemsRef = useRef(timelineItems);
+  timelineItemsRef.current = timelineItems;
+
+  // Keep Virtuoso scroll anchored when older messages are prepended
+  useEffect(() => {
+    const roomId = currentRoom?.roomId || null;
+    const firstMsgKey = messages.length > 0 ? messages[0].getId() : null;
+    if (prevRoomIdRef.current !== roomId) {
+      prevRoomIdRef.current = roomId;
+      prevFirstMsgKeyRef.current = firstMsgKey;
+      setFirstItemIndex(1_000_000);
+      setHasMoreHistory(true);
+      return;
+    }
+    if (prevFirstMsgKeyRef.current && firstMsgKey && prevFirstMsgKeyRef.current !== firstMsgKey) {
+      const movedIdx = messages.findIndex((m) => m.getId() === prevFirstMsgKeyRef.current);
+      if (movedIdx > 0) {
+        setFirstItemIndex((prev) => prev - movedIdx);
+      }
+    }
+    prevFirstMsgKeyRef.current = firstMsgKey;
+  }, [currentRoom?.roomId, messages]);
+
+  useEffect(() => {
+    if (!onRegisterScrollToEvent) return;
+    onRegisterScrollToEvent((targetEventId) => {
+      const idx = timelineItemsRef.current.findIndex((it) => it.key === targetEventId);
+      if (idx < 0 || !virtuosoRef.current) return false;
+      virtuosoRef.current.scrollToIndex({
+        index: idx,
+        align: 'center',
+        behavior: 'smooth'
+      });
+      return true;
+    });
+  }, [onRegisterScrollToEvent]);
+
+  const handleLoadOlder = async () => {
+    if (!onLoadMoreHistory || !currentRoom || loadingHistoryRef.current || !hasMoreHistory) return;
+    loadingHistoryRef.current = true;
+    setLoadingHistory(true);
+    try {
+      const loaded = await onLoadMoreHistory(currentRoom);
+      if (loaded === false) {
+        setHasMoreHistory(false);
+      }
+    } finally {
+      loadingHistoryRef.current = false;
+      setLoadingHistory(false);
+    }
+  };
+
+  const renderTimelineItem = (_index, row) => {
+    if (row.kind === 'outbox') {
+      const item = row.item;
+      const myProf = resolveSenderProfile(me.userId);
+      return (
+        <div className="wc-virtuoso-row-wrap">
+          <div className="wc-msg-row fb-row mine fb-single">
+            <UserAvatar
+              userId={me.userId}
+              displayName={myProf.displayName}
+              mxcUrl={myProf.mxcUrl}
+              preloadedUrl={myProf.preloadedUrl}
+              baseUrl={baseUrl}
+              accessToken={me?.accessToken}
+              size={32}
+            />
+            <div className="wc-msg-col mine">
+              <div className="wc-msg-author">
+                <span>{myProf.displayName} (本地暂存 Outbox)</span>
+                {item.createdAt > 0 && (
+                  <span className="wc-msg-time" title={formatFullTime(item.createdAt)}>
+                    {formatFriendlyTime(item.createdAt)}
+                  </span>
+                )}
+              </div>
+              <div className="msg-bubble fb-bubble mine fb-single outbox-bubble">
+                {item.replyTo && (
+                  <div className="reply-quote">
+                    <div className="reply-quote-sender">↩ {item.replyTo.sender}</div>
+                    <div className="reply-quote-body">{item.replyTo.preview}</div>
+                  </div>
+                )}
+                <div className="msg-text">
+                  {item.kind === 'file'
+                    ? `📎 [待加密附件] ${item.fileName} (${formatFileSize(item.fileSize)})`
+                    : item.text}
+                </div>
+                <div className="outbox-footer">
+                  <span className="msg-tag warn">⏳ {item.reason}</span>
+                  <div className="outbox-actions">
+                    <Button small text="重试" onClick={() => onFlushOutbox(currentRoom.roomId)} />
+                    <Button small intent={Intent.DANGER} text="取消" onClick={() => onRemoveOutboxItem(currentRoom.roomId, item.id)} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const { ev, msgTs, showTimeDivider, isGroupStart, groupPosClass } = row;
+    const evId = ev.getId();
+    const senderId = ev.getSender();
+    const isMine = senderId === me.userId;
+    const isEncrypted = ev.isEncrypted();
+    const isRedacted = ev.isRedacted?.() || redactedEventIds.has(evId);
+    const isDecryptionFailure = !isRedacted && ev.isDecryptionFailure();
+    const editedContent = !isRedacted ? editsByEventId[evId] : null;
+    const content = editedContent || ev.getContent() || {};
+    const isMedia = !isRedacted && (content.msgtype === 'm.image' || content.msgtype === 'm.file' || content.msgtype === 'm.audio');
+    const reactionMap = reactionsByEventId[evId] || {};
+    const reactionList = Object.values(reactionMap);
+
+    const replyToId = !isRedacted ? getReplyToEventId(ev) : null;
+    const replyTargetEv = replyToId
+      ? (eventById[replyToId] || currentRoom.findEventById?.(replyToId) || fetchedReplyEvents[replyToId] || null)
+      : null;
+    const displayBody = content.body
+      ? (replyToId ? stripReplyFallback(content.body) : content.body)
+      : (ev.getType() === 'm.room.encrypted' ? '[解密中...]' : JSON.stringify(content));
+
+    const senderProf = resolveSenderProfile(senderId);
+
+    return (
+      <div className="wc-virtuoso-row-wrap">
+        {showTimeDivider && msgTs > 0 && (
+          <div className="fb-time-divider" title={formatFullTime(msgTs)}>
+            <span>{formatFriendlyTime(msgTs)}</span>
+          </div>
+        )}
+        <div
+          id={`msg-${evId}`}
+          className={`wc-msg-row fb-row ${isMine ? 'mine' : ''} ${groupPosClass}`}
+        >
+          {isGroupStart ? (
+            <UserAvatar
+              userId={senderId}
+              displayName={senderProf.displayName}
+              mxcUrl={senderProf.mxcUrl}
+              preloadedUrl={senderProf.preloadedUrl}
+              baseUrl={baseUrl}
+              accessToken={me?.accessToken}
+              size={32}
+            />
+          ) : (
+            <div className="fb-avatar-spacer" />
+          )}
+
+          <div className={`wc-msg-col ${isMine ? 'mine' : ''}`}>
+            {isGroupStart && (
+              <div className="wc-msg-author">
+                <span>{senderProf.displayName}</span>
+                {msgTs > 0 && (
+                  <span className="wc-msg-time" title={formatFullTime(msgTs)}>
+                    {formatFriendlyTime(msgTs)}
+                  </span>
+                )}
+              </div>
+            )}
+            <div className="wc-bubble-wrap">
+              <div
+                className={`msg-bubble fb-bubble ${isMine ? 'mine' : ''} ${groupPosClass} ${highlightedEventId === evId ? 'msg-highlight' : ''} ${reactionList.length > 0 ? 'has-reactions' : ''}`}
+              >
+                {replyToId && (
+                  <div
+                    className="reply-quote"
+                    title="点击定位原消息"
+                    onClick={() => onJumpToMessage(replyToId)}
+                  >
+                    <div className="reply-quote-sender">
+                      ↩ {replyTargetEv ? resolveSenderProfile(replyTargetEv.getSender()).displayName : '原消息'}
+                    </div>
+                    <div className="reply-quote-body">
+                      {getEventPreview(replyTargetEv, replyToId)}
+                    </div>
+                  </div>
+                )}
+
+                {isRedacted ? (
+                  <div className="msg-text msg-redacted">[该消息已被撤回]</div>
+                ) : isDecryptionFailure ? (
+                  <div className="msg-text">[正在等待或无法解密该 Megolm 消息]</div>
+                ) : isMedia ? (
+                  renderMediaAttachment(content)
+                ) : (
+                  <div className="msg-text">
+                    {displayBody}
+                    {editedContent && <span className="msg-edited"> (已编辑)</span>}
+                  </div>
+                )}
+
+                {isDecryptionFailure && (
+                  <div className="msg-tag warn">⚠ Megolm 解密失败</div>
+                )}
+                {!isRedacted && !isDecryptionFailure && isEncrypted && (
+                  <span
+                    className="fb-e2ee-dot"
+                    title="E2EE Megolm 已加密验证"
+                  >
+                    <Icon icon="lock" size={10} />
+                  </span>
+                )}
+
+                {!isRedacted && reactionList.length > 0 && (
+                  <div className="msg-reactions fb-reactions">
+                    {reactionList.map((r) => {
+                      const senders = Array.from(r.senders.keys());
+                      const myReactEvId = r.senders.get(me.userId) || null;
+                      return (
+                        <button
+                          key={r.key}
+                          type="button"
+                          className={`reaction-pill ${myReactEvId ? 'active' : ''}`}
+                          title={`${senders.join(', ')}${myReactEvId ? ' (点击取消)' : ' (点击+1)'}`}
+                          onClick={() => onToggleReaction(evId, r.key, myReactEvId)}
+                        >
+                          <span>{r.key}</span>
+                          <span className="reaction-count">{senders.length}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {!isRedacted && (
+                <div className={`wc-hover-toolbar ${isMine ? 'mine' : ''}`}>
+                  <Button
+                    small
+                    minimal
+                    icon="undo"
+                    title="回复此消息"
+                    onClick={() =>
+                      onSetReplyingTo({
+                        roomId: currentRoom.roomId,
+                        eventId: evId,
+                        sender: senderProf.displayName,
+                        preview: getEventPreview(ev, evId)
+                      })
+                    }
+                  />
+                  {isMine && !isMedia && !isDecryptionFailure && (
+                    <Button
+                      small
+                      minimal
+                      icon="edit"
+                      title="编辑消息"
+                      onClick={() => onStartEdit(evId, displayBody)}
+                    />
+                  )}
+                  {isMine && (
+                    <Button
+                      small
+                      minimal
+                      icon="trash"
+                      intent={Intent.DANGER}
+                      title="撤回消息"
+                      onClick={() => onRedactMessage(evId)}
+                    />
+                  )}
+                  {quickReactions.map((emoji) => {
+                    const myReactEvId = reactionMap[emoji]?.senders?.get(me.userId) || null;
+                    return (
+                      <button
+                        key={emoji}
+                        type="button"
+                        className={`quick-react-btn ${myReactEvId ? 'active' : ''}`}
+                        title={myReactEvId ? `取消 ${emoji}` : `回应 ${emoji}`}
+                        onClick={() => onToggleReaction(evId, emoji, myReactEvId)}
+                      >
+                        {emoji}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   if (!currentRoom) {
     return (
       <main className="chat-pane">
@@ -320,221 +667,28 @@ export default function ChatPanel({
         </div>
       </div>
 
-      <div className="msg-list">
-        {messages.map((ev) => {
-          const evId = ev.getId();
-          const isMine = ev.getSender() === me.userId;
-          const isEncrypted = ev.isEncrypted();
-          const isRedacted = ev.isRedacted?.() || redactedEventIds.has(evId);
-          const isDecryptionFailure = !isRedacted && ev.isDecryptionFailure();
-          const editedContent = !isRedacted ? editsByEventId[evId] : null;
-          const content = editedContent || ev.getContent() || {};
-          const isMedia = !isRedacted && (content.msgtype === 'm.image' || content.msgtype === 'm.file' || content.msgtype === 'm.audio');
-          const reactionMap = reactionsByEventId[evId] || {};
-          const reactionList = Object.values(reactionMap);
-
-          const replyToId = !isRedacted ? getReplyToEventId(ev) : null;
-          const replyTargetEv = replyToId
-            ? (eventById[replyToId] || currentRoom.findEventById?.(replyToId) || fetchedReplyEvents[replyToId] || null)
-            : null;
-          const displayBody = content.body
-            ? (replyToId ? stripReplyFallback(content.body) : content.body)
-            : (ev.getType() === 'm.room.encrypted' ? '[解密中...]' : JSON.stringify(content));
-
-          const senderId = ev.getSender();
-          const senderProf = resolveSenderProfile(senderId);
-          const msgTs = ev.getTs?.() || 0;
-
-          return (
-            <div
-              key={evId}
-              id={`msg-${evId}`}
-              className={`wc-msg-row ${isMine ? 'mine' : ''}`}
-            >
-              <UserAvatar
-                userId={senderId}
-                displayName={senderProf.displayName}
-                mxcUrl={senderProf.mxcUrl}
-                preloadedUrl={senderProf.preloadedUrl}
-                baseUrl={baseUrl}
-                accessToken={me?.accessToken}
-                size={36}
-              />
-              <div className={`wc-msg-col ${isMine ? 'mine' : ''}`}>
-                <div className="wc-msg-author">
-                  <span>{senderProf.displayName}</span>
-                  {msgTs > 0 && (
-                    <span className="wc-msg-time" title={formatFullTime(msgTs)}>
-                      {formatFriendlyTime(msgTs)}
-                    </span>
-                  )}
-                </div>
-                <div className="wc-bubble-wrap">
-                  <div
-                    className={`msg-bubble ${isMine ? 'mine' : ''} ${highlightedEventId === evId ? 'msg-highlight' : ''}`}
-                  >
-                    {replyToId && (
-                      <div
-                        className="reply-quote"
-                        title="点击定位原消息"
-                        onClick={() => onJumpToMessage(replyToId)}
-                      >
-                        <div className="reply-quote-sender">
-                          ↩ {replyTargetEv ? resolveSenderProfile(replyTargetEv.getSender()).displayName : '原消息'}
-                        </div>
-                        <div className="reply-quote-body">
-                          {getEventPreview(replyTargetEv, replyToId)}
-                        </div>
-                      </div>
-                    )}
-
-                    {isRedacted ? (
-                      <div className="msg-text msg-redacted">[该消息已被撤回]</div>
-                    ) : isDecryptionFailure ? (
-                      <div className="msg-text">[正在等待或无法解密该 Megolm 消息]</div>
-                    ) : isMedia ? (
-                      renderMediaAttachment(content)
-                    ) : (
-                      <div className="msg-text">
-                        {displayBody}
-                        {editedContent && <span className="msg-edited"> (已编辑)</span>}
-                      </div>
-                    )}
-
-                    {!isRedacted && reactionList.length > 0 && (
-                      <div className="msg-reactions">
-                        {reactionList.map((r) => {
-                          const senders = Array.from(r.senders.keys());
-                          const myReactEvId = r.senders.get(me.userId) || null;
-                          return (
-                            <button
-                              key={r.key}
-                              type="button"
-                              className={`reaction-pill ${myReactEvId ? 'active' : ''}`}
-                              title={`${senders.join(', ')}${myReactEvId ? ' (点击取消)' : ' (点击+1)'}`}
-                              onClick={() => onToggleReaction(evId, r.key, myReactEvId)}
-                            >
-                              <span>{r.key}</span>
-                              <span className="reaction-count">{senders.length}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    <div className={`msg-tag ${isDecryptionFailure ? 'warn' : ''}`}>
-                      {isRedacted
-                        ? 'Redacted'
-                        : isEncrypted
-                          ? (isDecryptionFailure ? '⚠ Megolm Decryption Failed' : '🔒 E2EE Megolm Verified')
-                          : 'Plaintext'}
-                    </div>
-                  </div>
-
-                  {!isRedacted && (
-                    <div className={`wc-hover-toolbar ${isMine ? 'mine' : ''}`}>
-                      <Button
-                        small
-                        minimal
-                        icon="undo"
-                        title="回复此消息"
-                        onClick={() =>
-                          onSetReplyingTo({
-                            roomId: currentRoom.roomId,
-                            eventId: evId,
-                            sender: senderProf.displayName,
-                            preview: getEventPreview(ev, evId)
-                          })
-                        }
-                      />
-                      {isMine && !isMedia && !isDecryptionFailure && (
-                        <Button
-                          small
-                          minimal
-                          icon="edit"
-                          title="编辑消息"
-                          onClick={() => onStartEdit(evId, displayBody)}
-                        />
-                      )}
-                      {isMine && (
-                        <Button
-                          small
-                          minimal
-                          icon="trash"
-                          intent={Intent.DANGER}
-                          title="撤回消息"
-                          onClick={() => onRedactMessage(evId)}
-                        />
-                      )}
-                      {quickReactions.map((emoji) => {
-                        const myReactEvId = reactionMap[emoji]?.senders?.get(me.userId) || null;
-                        return (
-                          <button
-                            key={emoji}
-                            type="button"
-                            className={`quick-react-btn ${myReactEvId ? 'active' : ''}`}
-                            title={myReactEvId ? `取消 ${emoji}` : `回应 ${emoji}`}
-                            onClick={() => onToggleReaction(evId, emoji, myReactEvId)}
-                          >
-                            {emoji}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+      <div className="wc-virtuoso-list">
+        <Virtuoso
+          key={currentRoom.roomId}
+          ref={virtuosoRef}
+          style={{ height: '100%', width: '100%' }}
+          data={timelineItems}
+          firstItemIndex={firstItemIndex}
+          initialTopMostItemIndex={Math.max(0, timelineItems.length - 1)}
+          followOutput={(isAtBottom) => (isAtBottom ? 'smooth' : false)}
+          atBottomThreshold={80}
+          startReached={handleLoadOlder}
+          computeItemKey={(_idx, item) => item.key}
+          itemContent={renderTimelineItem}
+          components={{
+            Header: () => (
+              <div style={{ padding: '10px 20px 4px', textAlign: 'center', fontSize: '11px', color: '#9ca3af' }}>
+                {loadingHistory ? '正在加载更早历史消息...' : hasMoreHistory ? '上滑加载更早消息' : '已显示全部历史消息'}
               </div>
-            </div>
-          );
-        })}
-
-        {outboxItems.map((item) => {
-          const myProf = resolveSenderProfile(me.userId);
-          return (
-            <div key={item.id} className="wc-msg-row mine">
-              <UserAvatar
-                userId={me.userId}
-                displayName={myProf.displayName}
-                mxcUrl={myProf.mxcUrl}
-                preloadedUrl={myProf.preloadedUrl}
-                baseUrl={baseUrl}
-                accessToken={me?.accessToken}
-                size={36}
-              />
-              <div className="wc-msg-col mine">
-                <div className="wc-msg-author">
-                  <span>{myProf.displayName} (本地暂存 Outbox)</span>
-                  {item.createdAt > 0 && (
-                    <span className="wc-msg-time" title={formatFullTime(item.createdAt)}>
-                      {formatFriendlyTime(item.createdAt)}
-                    </span>
-                  )}
-                </div>
-                <div className="msg-bubble mine outbox-bubble">
-                  {item.replyTo && (
-                    <div className="reply-quote">
-                      <div className="reply-quote-sender">↩ {item.replyTo.sender}</div>
-                      <div className="reply-quote-body">{item.replyTo.preview}</div>
-                    </div>
-                  )}
-                  <div className="msg-text">
-                    {item.kind === 'file'
-                      ? `📎 [待加密附件] ${item.fileName} (${formatFileSize(item.fileSize)})`
-                      : item.text}
-                  </div>
-                  <div className="outbox-footer">
-                    <span className="msg-tag warn">⏳ {item.reason}</span>
-                    <div className="outbox-actions">
-                      <Button small text="重试" onClick={() => onFlushOutbox(currentRoom.roomId)} />
-                      <Button small intent={Intent.DANGER} text="取消" onClick={() => onRemoveOutboxItem(currentRoom.roomId, item.id)} />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-        <div ref={msgEndRef} />
+            ),
+            Footer: () => <div style={{ height: '24px' }} />
+          }}
+        />
       </div>
 
       {roomE2eeHint && (
