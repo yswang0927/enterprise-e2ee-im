@@ -2,9 +2,12 @@ import React, { useState, useMemo } from 'react';
 import { GroupedVirtuoso } from 'react-virtuoso';
 import { Button, Card, Elevation, InputGroup, Intent, NonIdealState, Tag } from '@blueprintjs/core';
 import { useResizable } from './useResizable.js';
+import UserAvatar from './UserAvatar.jsx';
 
 export default function ContactsView({
   directory,
+  baseUrl,
+  accessToken,
   onStartDM,
   onOpenCreateGroup
 }) {
@@ -89,14 +92,19 @@ export default function ContactsView({
                 const u = flatUsers[index];
                 if (!u) return null;
                 const name = u.display_name || u.user_id;
-                const chars = Array.from(name.replace(/^@/, '').trim());
-                const ch = (chars.pop() || '?').toUpperCase();
                 return (
                   <div
                     className={`wc-contact-row ${selectedUser?.user_id === u.user_id ? 'active' : ''}`}
                     onClick={() => setSelectedUser(u)}
                   >
-                    <div className="wc-contact-avatar">{ch}</div>
+                    <UserAvatar
+                      userId={u.user_id}
+                      displayName={name}
+                      mxcUrl={u.avatar_url}
+                      baseUrl={baseUrl}
+                      accessToken={accessToken}
+                      size={34}
+                    />
                     <div className="wc-contact-meta">
                       <div className="wc-contact-name">{name}</div>
                       <div className="wc-contact-id">{u.user_id}</div>
@@ -112,8 +120,15 @@ export default function ContactsView({
       <main className="wc-contact-detail">
         {selectedUser ? (
           <Card elevation={Elevation.TWO} className="wc-profile-card">
-            <div className="wc-profile-avatar">
-              {(Array.from((selectedUser.display_name || selectedUser.user_id).replace(/^@/, '').trim()).pop() || '?').toUpperCase()}
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '14px' }}>
+              <UserAvatar
+                userId={selectedUser.user_id}
+                displayName={selectedUser.display_name || selectedUser.user_id}
+                mxcUrl={selectedUser.avatar_url}
+                baseUrl={baseUrl}
+                accessToken={accessToken}
+                size={68}
+              />
             </div>
             <h3>{selectedUser.display_name || selectedUser.user_id}</h3>
             <div className="wc-profile-id">{selectedUser.user_id}</div>

@@ -2275,6 +2275,8 @@ export default function App() {
       {activeNav === 'contacts' ? (
         <ContactsView
           directory={directory}
+          baseUrl={baseUrl}
+          accessToken={me?.accessToken}
           onStartDM={startEncryptedDM}
           onOpenCreateGroup={() => setCreateGroupOpen(true)}
         />
