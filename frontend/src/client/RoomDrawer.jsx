@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Button, Callout, Divider, HTMLSelect, Intent, Switch, Tag } from '@blueprintjs/core';
+import { Button, Callout, Divider, Intent, MenuItem, Switch, Tag } from '@blueprintjs/core';
+import { Select } from '@blueprintjs/select';
 import { useResizable } from './useResizable.js';
 
 export default function RoomDrawer({
@@ -15,7 +16,7 @@ export default function RoomDrawer({
   onLeaveRoom,
   onClose
 }) {
-  const [inviteTarget, setInviteTarget] = useState('');
+  const [inviteTarget, setInviteTarget] = useState(null);
   const [busyAction, setBusyAction] = useState(false);
   const [actionError, setActionError] = useState('');
   const { size: drawerWidth, onMouseDown: onResizeMouseDown } = useResizable({
@@ -54,17 +55,44 @@ export default function RoomDrawer({
   const canInvite = myPl >= inviteRequired;
 
   const handleInvite = async () => {
-    if (!inviteTarget) return;
+    if (!inviteTarget?.user_id) return;
     setActionError('');
     setBusyAction(true);
     try {
-      await onInviteUser(inviteTarget);
-      setInviteTarget('');
+      await onInviteUser(inviteTarget.user_id);
+      setInviteTarget(null);
     } catch (err) {
       setActionError(err?.message || '邀请成员失败');
     } finally {
       setBusyAction(false);
     }
+  };
+
+  const filterUser = (query, user) => {
+    const q = (query || '').trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (user.display_name || '').toLowerCase().includes(q) ||
+      (user.user_id || '').toLowerCase().includes(q) ||
+      (user.department || '').toLowerCase().includes(q)
+    );
+  };
+
+  const renderUserItem = (user, { handleClick, handleFocus, modifiers }) => {
+    if (!modifiers.matchesPredicate) return null;
+    return (
+      <MenuItem
+        key={user.user_id}
+        active={modifiers.active}
+        disabled={modifiers.disabled}
+        selected={inviteTarget?.user_id === user.user_id}
+        text={user.display_name || user.user_id}
+        label={user.department || '未分配'}
+        onClick={handleClick}
+        onFocus={handleFocus}
+        roleStructure="listoption"
+      />
+    );
   };
 
   const handleKick = async (userId) => {
@@ -118,20 +146,27 @@ export default function RoomDrawer({
         <div className="wc-drawer-sec">
           <div className="wc-drawer-label">邀请新成员</div>
           <div className="wc-invite-picker">
-            <HTMLSelect
-              fill
-              value={inviteTarget}
-              onChange={(e) => setInviteTarget(e.target.value)}
-              options={[
-                { value: '', label: '选择同事...' },
-                ...invitableUsers.map((u) => ({
-                  value: u.user_id,
-                  label: `${u.display_name || u.user_id} (${u.department || '未分配'})`
-                }))
-              ]}
-            />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Select
+                items={invitableUsers}
+                itemPredicate={filterUser}
+                itemRenderer={renderUserItem}
+                onItemSelect={(u) => setInviteTarget(u)}
+                noResults={<MenuItem disabled text="无匹配同事" roleStructure="listoption" />}
+                inputProps={{ placeholder: '搜索姓名 / 部门...' }}
+                popoverProps={{ minimal: true, matchTargetWidth: true }}
+                fill
+              >
+                <Button
+                  fill
+                  alignText="left"
+                  icon="mugshot"
+                  endIcon="caret-down"
+                  text={inviteTarget ? (inviteTarget.display_name || inviteTarget.user_id) : '选择同事...'}
+                />
+              </Select>
+            </div>
             <Button
-              small
               intent={Intent.PRIMARY}
               text="邀请"
               loading={busyAction}

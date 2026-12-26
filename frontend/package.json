@@ -13,6 +13,7 @@
   "dependencies": {
     "@blueprintjs/core": "^6.22.0",
     "@blueprintjs/icons": "^6.15.0",
+    "@blueprintjs/select": "^6.4.8",
     "matrix-js-sdk": "^45.4.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
