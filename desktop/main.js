@@ -58,6 +58,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 // Keep userData directory free of spaces across dev and packaged builds
+//app.setPath('userData', path.join(app.getPath('home'), '.enterprise-e2ee-im'));
 app.setPath('userData', path.join(app.getPath('appData'), 'Enterprise_E2EE_IM'));
 
 let mainWindow = null;
