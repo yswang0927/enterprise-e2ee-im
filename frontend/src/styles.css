@@ -1968,7 +1968,7 @@ body {
   line-height: 1.45;
 }
 
-.msg-bubble.fb-bubble.mine {
+.msg-bubble.fb-bubble.mine:not(.outbox-bubble) {
   background: linear-gradient(135deg, #0084ff 0%, #006eff 100%);
   color: #ffffff;
 }

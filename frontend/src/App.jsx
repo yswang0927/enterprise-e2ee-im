@@ -1014,6 +1014,7 @@ export default function App() {
     let directoryLoaded = false;
     let initialSyncPrepared = false;
     const liveEncryptedNotified = new Set();
+    const alreadyNotifiedIds = new Set();
 
     const extractIndexableItem = (ev, roomObj) => {
       if (!ev || !roomObj) return null;
@@ -1138,22 +1139,19 @@ export default function App() {
         }
 
         const isRoomMuted = Boolean(room.getAccountData?.('im.mute')?.getContent?.()?.muted);
+        const evId = event.getId();
+        const shouldNotify =
+          initialSyncPrepared &&
+          !isEdit &&
+          event.getSender() !== session.userId &&
+          !isRoomMuted &&
+          !alreadyNotifiedIds.has(evId) &&
+          (room.roomId !== currentRoomRef.current || document.hidden);
+
         if (room.roomId === currentRoomRef.current) {
           setTimelineVersion((v) => v + 1);
           if (!document.hidden && event.getSender() !== session.userId) {
             void markRoomAsRead(cli, room);
-          }
-          if (!isEdit && event.getSender() !== session.userId && document.hidden && !isRoomMuted) {
-            if (type === 'm.room.encrypted') {
-              liveEncryptedNotified.add(event.getId());
-            } else {
-              showDesktopNotification({
-                title: room.name || '新消息',
-                body: `${event.getSender()}: ${event.getContent()?.body || '收到新消息'}`,
-                roomId: room.roomId,
-                eventId: event.getId()
-              });
-            }
           }
         } else if (!isEdit && event.getSender() !== session.userId) {
           setUnreadMap((prev) => ({
@@ -1161,17 +1159,30 @@ export default function App() {
             [room.roomId]: (prev[room.roomId] || 0) + 1
           }));
           addLog(`收到房间 [${room.name || room.roomId}] 新消息`, 'ok');
-          if (!isRoomMuted) {
-            if (type === 'm.room.encrypted') {
-              liveEncryptedNotified.add(event.getId());
-            } else {
-              showDesktopNotification({
-                title: room.name || '新消息',
-                body: `${event.getSender()}: ${event.getContent()?.body || '收到新消息'}`,
-                roomId: room.roomId,
-                eventId: event.getId()
-              });
-            }
+        }
+
+        if (shouldNotify) {
+          if (type === 'm.room.encrypted') {
+            liveEncryptedNotified.add(evId);
+            setTimeout(() => {
+              if (liveEncryptedNotified.delete(evId) && !alreadyNotifiedIds.has(evId)) {
+                alreadyNotifiedIds.add(evId);
+                showDesktopNotification({
+                  title: room.name || '新消息',
+                  body: `${event.getSender()}: 收到一条加密消息`,
+                  roomId: room.roomId,
+                  eventId: evId
+                });
+              }
+            }, 1500);
+          } else {
+            alreadyNotifiedIds.add(evId);
+            showDesktopNotification({
+              title: room.name || '新消息',
+              body: `${event.getSender()}: ${event.getContent()?.body || '收到新消息'}`,
+              roomId: room.roomId,
+              eventId: evId
+            });
           }
         }
       } else if (type === 'm.reaction' || type === 'm.room.redaction') {
@@ -1233,19 +1244,25 @@ export default function App() {
         if (indexItem) {
           void indexSearchMessages(session.userId, [indexItem]);
         }
+        const isFreshLive = (Date.now() - (event.getTs?.() || 0)) < 60_000;
+        const wasQueued = liveEncryptedNotified.delete(rawEvId);
         if (
           initialSyncPrepared &&
-          liveEncryptedNotified.delete(rawEvId) &&
-          event.getSender() !== session.userId
+          !alreadyNotifiedIds.has(rawEvId) &&
+          event.getSender() !== session.userId &&
+          (wasQueued || (isFreshLive && (roomId !== currentRoomRef.current || document.hidden)))
         ) {
           const isRoomMuted = Boolean(roomObj?.getAccountData?.('im.mute')?.getContent?.()?.muted);
           if (!isRoomMuted) {
+            alreadyNotifiedIds.add(rawEvId);
             const c = event.getContent?.() || {};
             const preview = c.msgtype === 'm.image'
               ? '[图片]'
               : c.msgtype === 'm.file'
                 ? `[文件] ${c.body || ''}`
-                : (c.body || '收到一条加密消息');
+                : c.msgtype === 'm.audio'
+                  ? '[语音消息]'
+                  : (c.body || '收到一条加密消息');
             showDesktopNotification({
               title: roomObj?.name || '新消息',
               body: `${event.getSender()}: ${preview}`,
@@ -1458,6 +1475,7 @@ export default function App() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    void requestNotificationPermission();
     setLoggingIn(true);
     setLoginError('');
     try {

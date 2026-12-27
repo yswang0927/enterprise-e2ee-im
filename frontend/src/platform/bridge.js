@@ -59,11 +59,25 @@ export async function setNotificationsEnabled(enabled) {
   return val;
 }
 
-export function requestNotificationPermission() {
-  if (isDesktop()) return;
-  if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
-    Notification.requestPermission().catch(() => {});
+export function getNotificationPermission() {
+  if (isDesktop()) return 'granted';
+  if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+  return Notification.permission;
+}
+
+export async function requestNotificationPermission() {
+  if (isDesktop()) return 'granted';
+  if (typeof window !== 'undefined' && 'Notification' in window) {
+    if (Notification.permission === 'default') {
+      try {
+        return await Notification.requestPermission();
+      } catch (_) {
+        return Notification.permission;
+      }
+    }
+    return Notification.permission;
   }
+  return 'unsupported';
 }
 
 function loadFromLocalStorage() {
@@ -130,28 +144,37 @@ export function setBadgeCount(count) {
 
 const webNotifyListeners = new Set();
 
-export function showDesktopNotification({ title, body, roomId, eventId }) {
+export function showDesktopNotification({ title, body, roomId, eventId, force = false }) {
   const api = getDesktopApi();
   if (api) {
     api.showNotification({ title, body, roomId, eventId });
-    return;
+    return { ok: true };
   }
   try {
-    if (localStorage.getItem(NOTIFY_STORAGE_KEY) === '0') return;
+    if (!force && localStorage.getItem(NOTIFY_STORAGE_KEY) === '0') {
+      return { ok: false, reason: 'disabled' };
+    }
   } catch (_) {}
-  if (
-    typeof window !== 'undefined' &&
-    'Notification' in window &&
-    Notification.permission === 'granted' &&
-    document.hidden
-  ) {
-    const n = new Notification(title, { body });
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return { ok: false, reason: 'unsupported' };
+  }
+  if (Notification.permission !== 'granted') {
+    return { ok: false, reason: `permission:${Notification.permission}` };
+  }
+  if (!force && !document.hidden) {
+    return { ok: false, reason: 'tab-visible' };
+  }
+  try {
+    const n = new Notification(title, { body, tag: eventId || undefined });
     n.onclick = () => {
       window.focus();
       for (const cb of webNotifyListeners) {
         cb({ roomId, eventId });
       }
     };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: err?.message || 'failed' };
   }
 }
 
