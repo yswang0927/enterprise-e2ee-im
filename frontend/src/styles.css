@@ -2367,3 +2367,74 @@ body {
     display: none;
   }
 }
+
+/* ==================== Redesigned Login Page ==================== */
+.login-wrap {
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 45%, #f8fafc 100%);
+}
+.wc-login-card {
+  width: 400px;
+  max-width: calc(100vw - 24px);
+  padding: 32px 28px 24px;
+  border-radius: 16px;
+  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+}
+.wc-login-brand {
+  text-align: center;
+  margin-bottom: 22px;
+}
+.wc-login-logo {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  margin-bottom: 10px;
+}
+.wc-login-brand h2 {
+  font-size: 21px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 4px;
+}
+.wc-login-sub {
+  font-size: 13px;
+  color: #64748b;
+}
+.wc-saved-accounts {
+  margin-bottom: 16px;
+}
+.wc-saved-label {
+  font-size: 12px;
+  color: #64748b;
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+.wc-login-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wc-login-footer {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #64748b;
+}
+.wc-login-footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.wc-login-admin-link {
+  color: #2563eb;
+  text-decoration: none;
+  font-weight: 500;
+}
+.wc-login-admin-link:hover {
+  text-decoration: underline;
+}

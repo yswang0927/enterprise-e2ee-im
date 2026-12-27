@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as sdk from 'matrix-js-sdk';
-import { Button, Callout, Dialog, DialogBody, DialogFooter, Intent, TextArea } from '@blueprintjs/core';
+import { Alert, Button, Callout, Checkbox, Collapse, Dialog, DialogBody, DialogFooter, FormGroup, Icon, InputGroup, Intent, Spinner, Tag, TextArea } from '@blueprintjs/core';
 import {
   encryptAttachment,
   decryptAttachment,
@@ -384,6 +384,7 @@ export default function App() {
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [useMemoryCrypto, setUseMemoryCrypto] = useState(false);
+  const [showServerConfig, setShowServerConfig] = useState(false);
   const [savedSessions, setSavedSessions] = useState(() => loadSavedSessions());
   const [restoringSession, setRestoringSession] = useState(() => {
     try {
@@ -417,6 +418,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [myProfile, setMyProfile] = useState({ displayname: '', avatarUrl: null });
   const [avatarObjectUrl, setAvatarObjectUrl] = useState(null);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
@@ -494,8 +497,8 @@ export default function App() {
             Authorization: `Bearer ${me.accessToken}`
           },
           body: '{}'
-        }).catch(() => {});
-      } catch (_) {}
+        }).catch(() => { });
+      } catch (_) { }
     };
     window.addEventListener('pagehide', handlePageHide);
     return () => window.removeEventListener('pagehide', handlePageHide);
@@ -612,7 +615,7 @@ export default function App() {
         let dismissed = false;
         try {
           dismissed = sessionStorage.getItem(dismissKey) === '1';
-        } catch (_) {}
+        } catch (_) { }
 
         if (!dismissed) {
           if (!activeVer && !serverVer) {
@@ -650,7 +653,7 @@ export default function App() {
       } else {
         localStorage.removeItem(key);
       }
-    } catch (_) {}
+    } catch (_) { }
   }, [getOutboxStorageKey]);
 
   const updateOutbox = useCallback((updater) => {
@@ -954,7 +957,7 @@ export default function App() {
           flushOutboxForRoom(roomId);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [applyRoomE2eeCheckToBanner, checkRoomRecipientsReady, flushOutboxForRoom]);
 
   /**
@@ -1325,7 +1328,7 @@ export default function App() {
         outboxRef.current = {};
         setOutboxByRoom({});
       }
-    } catch (_) {}
+    } catch (_) { }
 
     // 若 IndexedDBStore 已加载本地房间，先立即渲染
     refreshRooms(cli);
@@ -1342,7 +1345,7 @@ export default function App() {
           });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [addLog, flushAllOutboxes, flushOutboxForRoom, getOutboxStorageKey, refreshBackupStatus, refreshCurrentRoomE2eeHint, refreshRooms]);
 
   // 页面刷新自动免密恢复当前标签页（或最近一次）的登录会话
@@ -1461,7 +1464,7 @@ export default function App() {
           },
           body: '{}'
         });
-      } catch (_) {}
+      } catch (_) { }
     }
     const remaining = removeSavedSession(userId);
     setSavedSessions(remaining);
@@ -1470,7 +1473,7 @@ export default function App() {
       if (target?.baseUrl) {
         localStorage.removeItem(getOutboxStorageKey(target.baseUrl, userId));
       }
-    } catch (_) {}
+    } catch (_) { }
   };
 
   const handleLogin = async (e) => {
@@ -1511,7 +1514,7 @@ export default function App() {
               Authorization: `Bearer ${existingSaved.accessToken}`
             },
             body: '{}'
-          }).catch(() => {});
+          }).catch(() => { });
         }
         await deleteAccountIndexedDBs(loginRes.user_id);
       }
@@ -1631,7 +1634,7 @@ export default function App() {
         const events = room.getLiveTimeline().getEvents();
         for (const ev of events) {
           if (ev.isEncrypted() && ev.isDecryptionFailure()) {
-            await client.decryptEventIfNeeded(ev).catch(() => {});
+            await client.decryptEventIfNeeded(ev).catch(() => { });
           }
         }
       }
@@ -1655,12 +1658,12 @@ export default function App() {
     if (client) {
       try {
         client.stopClient();
-      } catch (_) {}
+      } catch (_) { }
     }
     try {
       sessionStorage.setItem(TAB_SWITCH_FLAG_KEY, '1');
       sessionStorage.removeItem(TAB_SESSION_KEY);
-    } catch (_) {}
+    } catch (_) { }
     clientRef.current = null;
     meRef.current = null;
     currentRoomRef.current = null;
@@ -1689,10 +1692,10 @@ export default function App() {
       try {
         client.stopClient();
         await client.logout();
-      } catch (_) {}
+      } catch (_) { }
       try {
         await client.clearStores();
-      } catch (_) {}
+      } catch (_) { }
     }
     if (logoutUserId) {
       await deleteAccountIndexedDBs(logoutUserId);
@@ -1701,12 +1704,12 @@ export default function App() {
       setSavedSessions(remaining);
       try {
         localStorage.removeItem(getOutboxStorageKey(logoutBaseUrl, logoutUserId));
-      } catch (_) {}
+      } catch (_) { }
     }
     try {
       sessionStorage.setItem(TAB_SWITCH_FLAG_KEY, '1');
       sessionStorage.removeItem(TAB_SESSION_KEY);
-    } catch (_) {}
+    } catch (_) { }
     window.location.reload();
   };
 
@@ -1796,7 +1799,7 @@ export default function App() {
         createdUrl = URL.createObjectURL(blob);
         setAvatarObjectUrl(createdUrl);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       active = false;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
@@ -2216,11 +2219,11 @@ export default function App() {
           if (!rawEv) return;
           const fetchedEv = new sdk.MatrixEvent(rawEv);
           if (fetchedEv.isEncrypted?.()) {
-            await client.decryptEventIfNeeded(fetchedEv).catch(() => {});
+            await client.decryptEventIfNeeded(fetchedEv).catch(() => { });
           }
           setFetchedReplyEvents((prev) => ({ ...prev, [targetId]: fetchedEv }));
         })
-        .catch(() => {})
+        .catch(() => { })
         .finally(() => {
           fetchingReplyIdsRef.current.delete(targetId);
         });
@@ -2284,9 +2287,13 @@ export default function App() {
     if (restoringSession) {
       return (
         <div className="login-wrap">
-          <div className="login-card">
-            <h2>Enterprise E2EE IM</h2>
-            <p className="sub">正在从独立 IndexedDB 自动恢复上次登录会话...</p>
+          <div className="login-card wc-login-card" style={{ textAlign: 'center', padding: '36px 28px' }}>
+            <img src="/assets/logo.png" alt="Logo" className="wc-login-logo" />
+            <h2 style={{ marginBottom: '12px' }}>Enterprise E2EE IM</h2>
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', color: '#64748b', fontSize: '13px' }}>
+              <Spinner size={20} intent={Intent.PRIMARY} />
+              <span>正在安全恢复会话...</span>
+            </div>
           </div>
         </div>
       );
@@ -2296,76 +2303,114 @@ export default function App() {
 
     return (
       <div className="login-wrap">
-        <form className="login-card" onSubmit={handleLogin}>
-          <h2>Enterprise E2EE IM</h2>
-          <p className="sub">Spring Boot 4 Matrix C-S Homeserver + matrix-js-sdk (按账号独立 IndexedDB)</p>
+        <form className="login-card wc-login-card" onSubmit={handleLogin}>
+          <div className="wc-login-brand">
+            <img src="/assets/logo.png" alt="Logo" className="wc-login-logo" />
+            <h2>Enterprise E2EE IM</h2>
+            <p className="wc-login-sub">端到端加密企业即时通讯</p>
+          </div>
 
           {savedList.length > 0 && (
-            <div className="field">
-              <label>已保存的本地账号（点击免密切换，各账号独立 IndexedDB）</label>
+            <div className="wc-saved-accounts">
+              <div className="wc-saved-label">快捷登录</div>
               <div className="quick-users">
                 {savedList.map((sess) => (
-                  <button
-                    type="button"
+                  <Tag
                     key={sess.userId}
-                    className="quick-btn"
-                    disabled={loggingIn}
-                    onClick={() => handleResumeSession(sess)}
+                    interactive
+                    large
+                    minimal
+                    intent={Intent.PRIMARY}
+                    icon="user"
+                    onClick={() => !loggingIn && handleResumeSession(sess)}
+                    onRemove={(ev) => handleForgetSavedSession(ev, sess.userId)}
                     title={`设备 ${sess.deviceId} (${sess.baseUrl})`}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                   >
-                    <span>🔐 {sess.userId}</span>
-                    <span
-                      onClick={(ev) => handleForgetSavedSession(ev, sess.userId)}
-                      title="退出并清除该账号本地 IndexedDB"
-                      style={{ color: '#b91c1c', fontWeight: 700, paddingLeft: '2px' }}
-                    >
-                      ×
-                    </span>
-                  </button>
+                    {sess.userId}
+                  </Tag>
                 ))}
               </div>
             </div>
           )}
 
+          <FormGroup label="账号" labelFor="login-user" style={{ marginBottom: '12px' }}>
+            <InputGroup
+              id="login-user"
+              large
+              leftIcon="user"
+              placeholder="用户名或 @user:im.local"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoFocus
+              required
+            />
+          </FormGroup>
 
+          <FormGroup label="密码" labelFor="login-pwd" style={{ marginBottom: '14px' }}>
+            <InputGroup
+              id="login-pwd"
+              large
+              type="password"
+              leftIcon="lock"
+              placeholder="请输入登录密码"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </FormGroup>
 
-          <div className="field">
-            <label>Homeserver URL</label>
-            <input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
-          </div>
-          <div className="field">
-            <label>用户名（或完整 Matrix ID，如 @user:im.local）</label>
-            <input value={username} onChange={(e) => setUsername(e.target.value)} />
-          </div>
-          <div className="field">
-            <label>密码</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </div>
-
-          <div className="field" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <input
-              id="chk-memory-crypto"
-              type="checkbox"
-              style={{ width: 'auto' }}
+          <div className="wc-login-options">
+            <Checkbox
               checked={useMemoryCrypto}
               onChange={(e) => setUseMemoryCrypto(e.target.checked)}
+              label="无痕模式（不保存本地密钥）"
+              style={{ marginBottom: 0, fontSize: '12px', color: '#64748b' }}
             />
-            <label htmlFor="chk-memory-crypto" style={{ margin: 0, cursor: 'pointer', fontWeight: 400 }}>
-              临时无痕内存模式（不写入 IndexedDB，刷新/关闭页面自动注销；默认关闭即可多账号持久化隔离）
-            </label>
+            <Button
+              small
+              minimal
+              icon="cog"
+              text="服务器"
+              onClick={() => setShowServerConfig((v) => !v)}
+            />
           </div>
 
-          <button className="btn-primary" type="submit" disabled={loggingIn}>
-            {loggingIn ? '正在登录并初始化 Rust WASM...' : '登录'}
-          </button>
-          {loginError && <div className="err-text">{loginError}</div>}
-          {!isDesktop() && (
-            <div style={{ marginTop: '14px', fontSize: '12px', color: '#6b7280', display: 'flex', justifyContent: 'space-between' }}>
-              <span>首次部署请先初始化管理员并创建账号</span>
-              <a href="/admin" style={{ color: '#2563eb', textDecoration: 'none', fontWeight: 500 }}>进入管理后台 →</a>
-            </div>
+          <Collapse isOpen={showServerConfig}>
+            <FormGroup label="服务器地址" labelFor="login-server" style={{ marginTop: '10px', marginBottom: '12px' }}>
+              <InputGroup
+                id="login-server"
+                leftIcon="globe-network"
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+                placeholder="https://im.company.com"
+              />
+            </FormGroup>
+          </Collapse>
+
+          <Button
+            fill
+            large
+            type="submit"
+            intent={Intent.PRIMARY}
+            loading={loggingIn}
+            text="登录"
+            style={{ marginTop: '14px', fontWeight: 600 }}
+          />
+
+          {loginError && (
+            <Callout intent={Intent.DANGER} icon="error" style={{ marginTop: '12px' }}>
+              {loginError}
+            </Callout>
           )}
+
+          <div className="wc-login-footer">
+            <span>
+              <Icon icon="shield" size={12} intent={Intent.SUCCESS} /> Megolm E2EE 保护
+            </span>
+            {!isDesktop() && (
+              <a href="/admin" className="wc-login-admin-link">管理后台 →</a>
+            )}
+          </div>
         </form>
       </div>
     );
@@ -2387,7 +2432,7 @@ export default function App() {
         onOpenSearch={() => setSearchOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onSwitchAccount={handleSwitchAccount}
-        onLogout={handleLogout}
+        onLogout={() => setLogoutConfirmOpen(true)}
       />
 
       {activeNav === 'contacts' ? (
@@ -2574,7 +2619,7 @@ export default function App() {
           onClose={() => {
             try {
               sessionStorage.setItem(`im_backup_prompt_dismissed_${me?.userId || ''}`, '1');
-            } catch (_) {}
+            } catch (_) { }
             setModalMode(null);
           }}
           title="建议开启端到端加密密钥备份"
@@ -2597,7 +2642,7 @@ export default function App() {
                   onClick={() => {
                     try {
                       sessionStorage.setItem(`im_backup_prompt_dismissed_${me?.userId || ''}`, '1');
-                    } catch (_) {}
+                    } catch (_) { }
                     setModalMode(null);
                   }}
                 />
@@ -2620,7 +2665,7 @@ export default function App() {
           onClose={() => {
             try {
               sessionStorage.setItem(`im_backup_prompt_dismissed_${me?.userId || ''}`, '1');
-            } catch (_) {}
+            } catch (_) { }
             setModalMode(null);
           }}
           title="恢复历史加密消息密钥"
@@ -2643,7 +2688,7 @@ export default function App() {
                   onClick={() => {
                     try {
                       sessionStorage.setItem(`im_backup_prompt_dismissed_${me?.userId || ''}`, '1');
-                    } catch (_) {}
+                    } catch (_) { }
                     setModalMode(null);
                   }}
                 />
@@ -2658,6 +2703,61 @@ export default function App() {
           />
         </Dialog>
       )}
+
+      <Alert
+        isOpen={logoutConfirmOpen}
+        intent={Intent.DANGER}
+        icon="warning-sign"
+        cancelButtonText="取消"
+        confirmButtonText={backupVersion ? '确认退出并清理' : '仍要退出并清理'}
+        loading={loggingOut}
+        canEscapeKeyCancel={!loggingOut}
+        canOutsideClickCancel={!loggingOut}
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={async () => {
+          setLoggingOut(true);
+          try {
+            await handleLogout();
+          } finally {
+            setLoggingOut(false);
+          }
+        }}
+      >
+        <p style={{ fontWeight: 600, fontSize: '14px', marginBottom: '8px' }}>
+          确认退出当前账号（{me?.userId}）？
+        </p>
+        <p style={{ fontSize: '14px', color: '#4b5563', lineHeight: 1.55, marginBottom: '10px' }}>
+          该操作属于高风险清理操作，执行后将会：
+        </p>
+        <ul style={{ fontSize: '13px', color: '#374151', lineHeight: 1.6, paddingLeft: '18px', marginBottom: '12px' }}>
+          <li>注销当前设备会话并吊销本机访问令牌；</li>
+          <li>清空本账号在本机的本地同步缓存、<strong>E2EE 加密密钥库</strong>及<strong>离线消息搜索索引</strong>；</li>
+          <li>若需保留本地数据以便下次免密切回，建议点击左侧栏「⇄ 切换」按钮。</li>
+        </ul>
+        {backupVersion ? (
+          <Callout intent={Intent.WARNING} icon="shield">
+            已开启服务端密钥备份（v{backupVersion}）。请确保您已妥善保存<strong>恢复密钥（Recovery Key）</strong>，否则重新登录后仍无法解密历史消息。
+          </Callout>
+        ) : (
+          <Callout intent={Intent.DANGER} icon="error">
+            <div>
+              <strong>警告：当前账号尚未开启服务端密钥备份！</strong>
+              直接退出将永久丢失本机历史加密消息的解密密钥。
+            </div>
+            <Button
+              small
+              intent={Intent.PRIMARY}
+              icon="shield"
+              text="先去开启密钥备份"
+              style={{ marginTop: '8px' }}
+              onClick={() => {
+                setLogoutConfirmOpen(false);
+                setSettingsOpen(true);
+              }}
+            />
+          </Callout>
+        )}
+      </Alert>
 
       {/* Recovery Key Modal */}
       {modalMode === 'show-key' && (

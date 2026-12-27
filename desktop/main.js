@@ -163,6 +163,11 @@ function createTrayIcon() {
     const img = nativeImage.createFromPath(customPath);
     if (!img.isEmpty()) return img;
   }
+  const appIconPath = path.join(__dirname, 'build', 'icon.png');
+  if (fs.existsSync(appIconPath)) {
+    const img = nativeImage.createFromPath(appIconPath);
+    if (!img.isEmpty()) return img.resize({ width: 18, height: 18 });
+  }
   return nativeImage.createFromDataURL(`data:image/png;base64,${FALLBACK_TRAY_PNG_BASE64}`);
 }
 
@@ -203,12 +208,16 @@ function showMainWindow() {
 }
 
 function createMainWindow() {
+  const appIconPath = path.join(__dirname, 'build', 'icon.png');
+  const hasAppIcon = fs.existsSync(appIconPath);
+
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
     minWidth: 900,
     minHeight: 620,
     title: 'Enterprise E2EE IM',
+    ...(hasAppIcon ? { icon: appIconPath } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -403,6 +412,12 @@ if (!gotSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
+    if (process.platform === 'darwin' && app.dock) {
+      const appIconPath = path.join(__dirname, 'build', 'icon.png');
+      if (fs.existsSync(appIconPath)) {
+        app.dock.setIcon(appIconPath);
+      }
+    }
     if (!DEV_SERVER_URL) {
       registerAppProtocol();
     }
