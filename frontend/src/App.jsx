@@ -12,6 +12,7 @@ import {
 import {
   isDesktop,
   getInitialBaseUrl,
+  getDeviceDisplayName,
   getPlatformConfig,
   persistHomeserverUrl,
   loadSessionsFromBridge,
@@ -1489,13 +1490,11 @@ export default function App() {
       }
 
       const tempClient = sdk.createClient({ baseUrl: cleanBaseUrl });
-      const clientLabel = isDesktop() ? 'Enterprise Desktop Client' : 'Enterprise Web Client';
+      const deviceDisplayName = await getDeviceDisplayName({ ephemeral: useMemoryCrypto });
       const loginPayload = {
         identifier: { type: 'm.id.user', user: cleanUser },
         password,
-        initial_device_display_name: useMemoryCrypto
-          ? `${clientLabel} (Ephemeral)`
-          : clientLabel
+        initial_device_display_name: deviceDisplayName
       };
 
       const loginRes = await tempClient.login('m.login.password', loginPayload);

@@ -11,6 +11,7 @@ const {
   shell
 } = require('electron');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { LocalSearchDb } = require('./searchDb');
 
@@ -270,7 +271,22 @@ function createMainWindow() {
   }
 }
 
+function formatDesktopDeviceName() {
+  const rawHost = (os.hostname() || '').replace(/\.local$/i, '').trim();
+  const osLabel =
+    process.platform === 'darwin'
+      ? 'macOS'
+      : process.platform === 'win32'
+        ? 'Windows'
+        : process.platform === 'linux'
+          ? 'Linux'
+          : process.platform;
+  return rawHost ? `${rawHost} (${osLabel})` : `Enterprise Desktop (${osLabel})`;
+}
+
 function registerIpcHandlers() {
+  ipcMain.handle('desktop:get-device-name', () => formatDesktopDeviceName());
+
   ipcMain.handle('desktop:get-config', async () => {
     const cfg = readConfig();
     return {

@@ -20,6 +20,45 @@ export function getInitialBaseUrl() {
   return typeof window !== 'undefined' ? window.location.origin : 'http://localhost:8008';
 }
 
+function detectWebDeviceName() {
+  if (typeof navigator === 'undefined') return 'Enterprise Web Client';
+  const ua = navigator.userAgent || '';
+
+  let browser = 'Web Browser';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/CriOS|Chrome\//i.test(ua)) browser = 'Chrome';
+  else if (/FxiOS|Firefox\//i.test(ua)) browser = 'Firefox';
+  else if (/Safari\//i.test(ua)) browser = 'Safari';
+
+  let osName = '';
+  if (/iPhone/i.test(ua)) osName = 'iPhone';
+  else if (/iPad/i.test(ua)) osName = 'iPad';
+  else if (/Android/i.test(ua)) osName = 'Android';
+  else if (/Mac OS X|Macintosh/i.test(ua)) osName = 'macOS';
+  else if (/Windows/i.test(ua)) osName = 'Windows';
+  else if (/Linux/i.test(ua)) osName = 'Linux';
+
+  return osName ? `${browser} on ${osName}` : browser;
+}
+
+export async function getDeviceDisplayName({ ephemeral = false } = {}) {
+  let baseName = '';
+  const api = getDesktopApi();
+  if (api?.getDeviceName) {
+    try {
+      baseName = (await api.getDeviceName()) || '';
+    } catch (_) {
+      baseName = '';
+    }
+    if (!baseName) {
+      baseName = 'Enterprise Desktop Client';
+    }
+  } else {
+    baseName = detectWebDeviceName();
+  }
+  return ephemeral ? `${baseName} (Ephemeral)` : baseName;
+}
+
 export async function getPlatformConfig() {
   const api = getDesktopApi();
   if (!api) {

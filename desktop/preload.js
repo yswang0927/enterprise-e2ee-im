@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('enterpriseDesktop', {
   isDesktop: true,
   platform: process.platform,
+  getDeviceName: () => ipcRenderer.invoke('desktop:get-device-name'),
   getConfig: () => ipcRenderer.invoke('desktop:get-config'),
   setHomeserverUrl: (url) => ipcRenderer.invoke('desktop:set-homeserver-url', url),
   setNotificationsEnabled: (enabled) => ipcRenderer.invoke('desktop:set-notifications-enabled', enabled),
