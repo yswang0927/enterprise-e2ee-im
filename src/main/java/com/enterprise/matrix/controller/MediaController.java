@@ -3,6 +3,8 @@ package com.enterprise.matrix.controller;
 import com.enterprise.matrix.config.AuthContext;
 import com.enterprise.matrix.config.MatrixProperties;
 import com.enterprise.matrix.service.MediaService;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -63,7 +65,7 @@ public class MediaController {
             "/_matrix/media/r0/thumbnail/{serverName}/{mediaId}",
             "/_matrix/client/v1/media/thumbnail/{serverName}/{mediaId}"
     })
-    public ResponseEntity<byte[]> download(
+    public ResponseEntity<Resource> download(
             @RequestAttribute(AuthContext.REQUEST_ATTR) AuthContext ctx,
             @PathVariable String serverName,
             @PathVariable String mediaId
@@ -87,7 +89,8 @@ public class MediaController {
                 .header("Content-Security-Policy", "sandbox; default-src 'none'; script-src 'none'; object-src 'none';")
                 .header("Cross-Origin-Resource-Policy", "cross-origin")
                 .header(HttpHeaders.CONTENT_DISPOSITION, cdBuilder.build().toString())
+                .contentLength(res.contentLength())
                 .contentType(MediaType.parseMediaType(responseContentType))
-                .body(res.bytes());
+                .body(new FileSystemResource(res.file()));
     }
 }

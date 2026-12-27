@@ -1,9 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { mxcToDownloadUrl } from '../cryptoMedia.js';
 
-// Module-level cache: `${baseUrl}|${mxcUrl}` -> objectUrl | null
+// Module-level bounded cache: `${baseUrl}|${mxcUrl}` -> objectUrl | null
+const MAX_AVATAR_CACHE = 200;
 const avatarBlobCache = new Map();
 const avatarInflight = new Map();
+
+function setBoundedAvatarCache(key, url) {
+  if (avatarBlobCache.size >= MAX_AVATAR_CACHE && !avatarBlobCache.has(key)) {
+    const oldestKey = avatarBlobCache.keys().next().value;
+    const oldestUrl = avatarBlobCache.get(oldestKey);
+    avatarBlobCache.delete(oldestKey);
+    if (oldestUrl) {
+      try {
+        URL.revokeObjectURL(oldestUrl);
+      } catch (_) {}
+    }
+  }
+  avatarBlobCache.set(key, url);
+}
 
 function fetchAvatarBlobUrl(baseUrl, mxcUrl, accessToken) {
   const cacheKey = `${baseUrl}|${mxcUrl}`;
@@ -24,7 +39,7 @@ function fetchAvatarBlobUrl(baseUrl, mxcUrl, accessToken) {
     .then((blob) => {
       if (!blob) return null;
       const objUrl = URL.createObjectURL(blob);
-      avatarBlobCache.set(cacheKey, objUrl);
+      setBoundedAvatarCache(cacheKey, objUrl);
       return objUrl;
     })
     .catch(() => null)

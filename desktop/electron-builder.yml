@@ -6,8 +6,12 @@ directories:
 files:
   - main.js
   - preload.js
+  - searchDb.js
   - renderer/**/*
+  - build/**/*
+  - build-config.json
   - package.json
+  - "!**/.DS_Store"
 asar: true
 mac:
   category: public.app-category.business

@@ -259,19 +259,41 @@ function buildTextMessageContent(text, replyTo) {
   };
 }
 
+const SAFE_IMAGE_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/gif',
+  'image/webp',
+  'image/bmp',
+  'image/avif'
+]);
+
+const SAFE_AUDIO_MIMES = new Set([
+  'audio/webm',
+  'audio/ogg',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/mp4',
+  'audio/wav',
+  'audio/aac',
+  'audio/flac'
+]);
+
 function MediaAttachment({ content, baseUrl, accessToken }) {
   const [objectUrl, setObjectUrl] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const decryptedBufRef = useRef(null);
 
-  const isImage = content.msgtype === 'm.image';
-  const isAudio = content.msgtype === 'm.audio';
+  const rawMime = (content.info?.mimetype || 'application/octet-stream').toLowerCase();
+  const isImage = content.msgtype === 'm.image' && SAFE_IMAGE_MIMES.has(rawMime);
+  const isAudio = content.msgtype === 'm.audio' && SAFE_AUDIO_MIMES.has(rawMime);
+  const safeBlobMime = isImage || isAudio ? rawMime : 'application/octet-stream';
   const encryptedFile = content.file;
   const encryptedFileJson = encryptedFile ? JSON.stringify(encryptedFile) : '';
   const mxcUrl = encryptedFile ? encryptedFile.url : content.url;
   const fileName = content.filename || content.body || '未命名文件';
-  const mimeType = content.info?.mimetype || 'application/octet-stream';
   const fileSize = content.info?.size;
 
   useEffect(() => {
@@ -295,7 +317,7 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
           buf = await decryptAttachment(buf, parsedEncFile);
         }
         decryptedBufRef.current = buf;
-        const blob = new Blob([buf], { type: mimeType });
+        const blob = new Blob([buf], { type: safeBlobMime });
         createdUrl = URL.createObjectURL(blob);
         if (active) setObjectUrl(createdUrl);
       } catch (e) {
@@ -310,7 +332,7 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
       active = false;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [mxcUrl, baseUrl, accessToken, encryptedFileJson, mimeType]);
+  }, [mxcUrl, baseUrl, accessToken, encryptedFileJson, safeBlobMime]);
 
   if (error) {
     return <div className="media-err">⚠ {error}</div>;
@@ -639,7 +661,7 @@ export default function App() {
 
   const persistTextOutbox = useCallback((nextMap) => {
     const curMe = meRef.current;
-    if (!curMe) return;
+    if (!curMe || curMe.memoryMode) return;
     try {
       const serializable = {};
       for (const [rid, items] of Object.entries(nextMap || {})) {
@@ -1158,10 +1180,13 @@ export default function App() {
             void markRoomAsRead(cli, room);
           }
         } else if (!isEdit && event.getSender() !== session.userId) {
-          setUnreadMap((prev) => ({
-            ...prev,
-            [room.roomId]: (prev[room.roomId] || 0) + 1
-          }));
+          const serverUnread = Number(room.getUnreadNotificationCount?.('total') ?? room.getUnreadNotificationCount?.() ?? 0);
+          if (!serverUnread) {
+            setUnreadMap((prev) => ({
+              ...prev,
+              [room.roomId]: (prev[room.roomId] || 0) + 1
+            }));
+          }
           addLog(`收到房间 [${room.name || room.roomId}] 新消息`, 'ok');
         }
 
@@ -1312,24 +1337,29 @@ export default function App() {
       setSavedSessions(nextSessions);
     }
 
-    // 恢复该账号持久化在 localStorage 中的待发送文本 Outbox
-    try {
-      const savedRaw = localStorage.getItem(getOutboxStorageKey(cleanBaseUrl, session.userId));
-      if (savedRaw) {
-        const parsed = JSON.parse(savedRaw);
-        if (parsed && typeof parsed === 'object') {
-          outboxRef.current = parsed;
-          setOutboxByRoom(parsed);
-          const totalPending = Object.values(parsed).reduce((acc, arr) => acc + (arr?.length || 0), 0);
-          if (totalPending > 0) {
-            addLog(`已从本地恢复 ${totalPending} 条待发送 Outbox 暂存消息`, 'warn');
+    // 恢复该账号持久化在 localStorage 中的待发送文本 Outbox（内存无痕模式除外）
+    if (memoryMode) {
+      outboxRef.current = {};
+      setOutboxByRoom({});
+    } else {
+      try {
+        const savedRaw = localStorage.getItem(getOutboxStorageKey(cleanBaseUrl, session.userId));
+        if (savedRaw) {
+          const parsed = JSON.parse(savedRaw);
+          if (parsed && typeof parsed === 'object') {
+            outboxRef.current = parsed;
+            setOutboxByRoom(parsed);
+            const totalPending = Object.values(parsed).reduce((acc, arr) => acc + (arr?.length || 0), 0);
+            if (totalPending > 0) {
+              addLog(`已从本地恢复 ${totalPending} 条待发送 Outbox 暂存消息`, 'warn');
+            }
           }
+        } else {
+          outboxRef.current = {};
+          setOutboxByRoom({});
         }
-      } else {
-        outboxRef.current = {};
-        setOutboxByRoom({});
-      }
-    } catch (_) { }
+      } catch (_) { }
+    }
 
     // 若 IndexedDBStore 已加载本地房间，先立即渲染
     refreshRooms(cli);
@@ -1527,6 +1557,7 @@ export default function App() {
         },
         { memoryMode: useMemoryCrypto, isRestore: false }
       );
+      setPassword('');
     } catch (err) {
       console.error(err);
       setLoginError(err.message || String(err));
@@ -1599,10 +1630,7 @@ export default function App() {
     setBackupBusy(true);
     try {
       addLog('1/4 正在校验并解码恢复密钥 (Recovery Key)...', 'ok');
-      const decodedKey =
-        typeof sdk.decodeRecoveryKey === 'function'
-          ? sdk.decodeRecoveryKey(keyStr)
-          : decodeMatrixRecoveryKey(keyStr);
+      const decodedKey = decodeMatrixRecoveryKey(keyStr);
       secretStorageKeyRef.current = decodedKey;
 
       addLog('2/4 正在解锁安全存储 (SSSS) 并加载备份私钥...', 'ok');
@@ -1667,6 +1695,12 @@ export default function App() {
     meRef.current = null;
     currentRoomRef.current = null;
     outboxRef.current = {};
+    secretStorageKeyRef.current = null;
+    lastSentReceiptRef.current = {};
+    fetchingReplyIdsRef.current.clear();
+    expectedRoomPeersRef.current = {};
+    flushingRoomsRef.current.clear();
+    creatingDmRef.current = false;
     setClient(null);
     setMe(null);
     setSyncState('STOPPED');
@@ -1677,6 +1711,20 @@ export default function App() {
     setUnreadMap({});
     setOutboxByRoom({});
     setReplyingTo(null);
+    setEditingEvent(null);
+    setInputText('');
+    setDrafts({});
+    setPinnedRoomIds(new Set());
+    setMutedRoomIds(new Set());
+    setMyProfile({ displayname: '', avatarUrl: null });
+    setGeneratedRecoveryKey('');
+    setRestoreKeyInput('');
+    setDrawerOpen(false);
+    setSettingsOpen(false);
+    setSearchOpen(false);
+    setProfileOpen(false);
+    setCreateGroupOpen(false);
+    setModalMode(null);
     setRoomE2eeHint(null);
     setBackupVersion(null);
     setFetchedReplyEvents({});
@@ -1700,11 +1748,13 @@ export default function App() {
       await deleteAccountIndexedDBs(logoutUserId);
       await clearSearchIndex(logoutUserId);
       const remaining = removeSavedSession(logoutUserId);
+      await saveSessionsToBridge(remaining);
       setSavedSessions(remaining);
       try {
         localStorage.removeItem(getOutboxStorageKey(logoutBaseUrl, logoutUserId));
       } catch (_) { }
     }
+    secretStorageKeyRef.current = null;
     try {
       sessionStorage.setItem(TAB_SWITCH_FLAG_KEY, '1');
       sessionStorage.removeItem(TAB_SESSION_KEY);

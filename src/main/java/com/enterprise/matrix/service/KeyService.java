@@ -291,13 +291,22 @@ public class KeyService {
         JsonNode reqOtks = body.path("one_time_keys");
 
         if (reqOtks.isObject()) {
-            reqOtks.properties().forEach(userEntry -> {
+            // Sort userIds and deviceIds deterministically so concurrent FOR UPDATE locks never deadlock
+            List<Map.Entry<String, JsonNode>> sortedUsers = new ArrayList<>();
+            reqOtks.properties().forEach(sortedUsers::add);
+            sortedUsers.sort(Map.Entry.comparingByKey());
+
+            for (Map.Entry<String, JsonNode> userEntry : sortedUsers) {
                 String userId = userEntry.getKey();
                 JsonNode devMap = userEntry.getValue();
-                if (!devMap.isObject()) return;
+                if (!devMap.isObject()) continue;
+
+                List<Map.Entry<String, JsonNode>> sortedDevices = new ArrayList<>();
+                devMap.properties().forEach(sortedDevices::add);
+                sortedDevices.sort(Map.Entry.comparingByKey());
 
                 Map<String, Map<String, JsonNode>> claimedForUser = new LinkedHashMap<>();
-                devMap.properties().forEach(devEntry -> {
+                for (Map.Entry<String, JsonNode> devEntry : sortedDevices) {
                     String deviceId = devEntry.getKey();
                     String algorithm = devEntry.getValue().asString();
 
@@ -342,12 +351,12 @@ public class KeyService {
                             ));
                         }
                     }
-                });
+                }
 
                 if (!claimedForUser.isEmpty()) {
                     result.put(userId, claimedForUser);
                 }
-            });
+            }
         }
 
         return Map.of("one_time_keys", result, "failures", Map.of());

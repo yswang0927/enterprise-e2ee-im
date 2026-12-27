@@ -60,8 +60,8 @@ export async function encryptAttachment(file) {
 export async function decryptAttachment(cipherBuf, fileMeta) {
   const hashBuf = await crypto.subtle.digest('SHA-256', cipherBuf);
   const actualHash = toUnpaddedBase64(new Uint8Array(hashBuf));
-  if (fileMeta.hashes?.sha256 && actualHash !== fileMeta.hashes.sha256) {
-    throw new Error('附件 SHA-256 校验失败，密文可能已损坏');
+  if (!fileMeta?.hashes?.sha256 || actualHash !== fileMeta.hashes.sha256) {
+    throw new Error('附件 SHA-256 校验失败，密文可能已损坏或缺少完整性校验');
   }
 
   const key = await crypto.subtle.importKey(

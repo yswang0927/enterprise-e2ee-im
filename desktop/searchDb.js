@@ -1,6 +1,13 @@
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { DatabaseSync } = require('node:sqlite');
+
+let DatabaseSync = null;
+try {
+  ({ DatabaseSync } = require('node:sqlite'));
+} catch (err) {
+  console.warn('node:sqlite unavailable, desktop local search disabled:', err?.message || err);
+}
 
 /**
  * Local per-user SQLite FTS5 index for decrypted E2EE messages.
@@ -14,17 +21,13 @@ class LocalSearchDb {
   }
 
   _dbPath(userId) {
-    const safe = String(userId || 'default').replace(/[^a-zA-Z0-9._-]/g, '_');
-    return path.join(this.baseDir, `${safe}.db`);
+    const raw = String(userId || 'default');
+    const safe = raw.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const hash = crypto.createHash('sha256').update(raw).digest('hex').slice(0, 8);
+    return path.join(this.baseDir, `${safe}-${hash}.db`);
   }
 
-  _getDb(userId) {
-    if (!userId) return null;
-    if (this.dbs.has(userId)) {
-      return this.dbs.get(userId);
-    }
-    fs.mkdirSync(this.baseDir, { recursive: true });
-    const db = new DatabaseSync(this._dbPath(userId));
+  _initSchema(db) {
     db.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
@@ -47,6 +50,34 @@ class LocalSearchDb {
         tokenize = 'unicode61'
       );
     `);
+  }
+
+  _getDb(userId) {
+    if (!userId || !DatabaseSync) return null;
+    if (this.dbs.has(userId)) {
+      return this.dbs.get(userId);
+    }
+    fs.mkdirSync(this.baseDir, { recursive: true, mode: 0o700 });
+    const dbFile = this._dbPath(userId);
+    let db;
+    try {
+      db = new DatabaseSync(dbFile);
+      this._initSchema(db);
+    } catch (err) {
+      try {
+        db?.close();
+      } catch (_) {}
+      for (const suffix of ['', '-wal', '-shm']) {
+        try {
+          if (fs.existsSync(dbFile + suffix)) fs.unlinkSync(dbFile + suffix);
+        } catch (_) {}
+      }
+      db = new DatabaseSync(dbFile);
+      this._initSchema(db);
+    }
+    try {
+      fs.chmodSync(dbFile, 0o600);
+    } catch (_) {}
     this.dbs.set(userId, db);
     return db;
   }
@@ -153,17 +184,18 @@ class LocalSearchDb {
     }
 
     if (results.length < safeLimit) {
-      const like = `%${q}%`;
+      const escapedQ = q.replace(/[\\%_]/g, '\\$&');
+      const like = `%${escapedQ}%`;
       const remaining = safeLimit - results.length;
       const likeSql = roomId
         ? `SELECT event_id, room_id, room_name, sender, ts, body
            FROM messages_meta
-           WHERE room_id = ? AND (body LIKE ? OR sender LIKE ? OR room_name LIKE ?)
+           WHERE room_id = ? AND (body LIKE ? ESCAPE '\\' OR sender LIKE ? ESCAPE '\\' OR room_name LIKE ? ESCAPE '\\')
            ORDER BY ts DESC
            LIMIT ?`
         : `SELECT event_id, room_id, room_name, sender, ts, body
            FROM messages_meta
-           WHERE body LIKE ? OR sender LIKE ? OR room_name LIKE ?
+           WHERE body LIKE ? ESCAPE '\\' OR sender LIKE ? ESCAPE '\\' OR room_name LIKE ? ESCAPE '\\'
            ORDER BY ts DESC
            LIMIT ?`;
       const rows = roomId

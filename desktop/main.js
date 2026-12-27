@@ -8,6 +8,7 @@ const {
   nativeImage,
   protocol,
   safeStorage,
+  session,
   shell
 } = require('electron');
 const fs = require('fs');
@@ -19,7 +20,22 @@ const APP_SCHEME = 'app';
 const APP_HOST = 'enterprise-im';
 const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
 const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL || '';
-const DEFAULT_HOMESERVER_URL = process.env.ENTERPRISE_IM_SERVER_URL || 'http://localhost:8008';
+function resolveDefaultHomeserverUrl() {
+  if (process.env.ENTERPRISE_IM_SERVER_URL) {
+    return process.env.ENTERPRISE_IM_SERVER_URL.trim().replace(/\/$/, '');
+  }
+  try {
+    const buildCfgPath = path.join(__dirname, 'build-config.json');
+    if (fs.existsSync(buildCfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(buildCfgPath, 'utf8'));
+      if (parsed?.homeserverUrl && typeof parsed.homeserverUrl === 'string') {
+        return parsed.homeserverUrl.trim().replace(/\/$/, '');
+      }
+    }
+  } catch (_) {}
+  return 'http://localhost:8008';
+}
+const DEFAULT_HOMESERVER_URL = resolveDefaultHomeserverUrl();
 
 const RENDERER_DIR = path.join(__dirname, 'renderer');
 const MIME_TYPES = {
@@ -114,10 +130,19 @@ function cleanupDecryptedTempDir() {
 }
 
 async function checkSafeStorageAvailable() {
-  if (typeof safeStorage.isAsyncEncryptionAvailable === 'function') {
-    return safeStorage.isAsyncEncryptionAvailable();
+  const available =
+    typeof safeStorage.isAsyncEncryptionAvailable === 'function'
+      ? await safeStorage.isAsyncEncryptionAvailable()
+      : safeStorage.isEncryptionAvailable();
+  if (!available) return false;
+  if (
+    process.platform === 'linux' &&
+    typeof safeStorage.getSelectedStorageBackend === 'function' &&
+    safeStorage.getSelectedStorageBackend() === 'basic_text'
+  ) {
+    return false;
   }
-  return safeStorage.isEncryptionAvailable();
+  return true;
 }
 
 function isAllowedExternalUrl(rawUrl) {
@@ -129,10 +154,16 @@ function isAllowedExternalUrl(rawUrl) {
   }
 }
 
+const RENDERER_CSP =
+  "default-src 'self' app:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https: http:; media-src 'self' blob: https: http:; connect-src 'self' https: http: ws: wss: app:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none';";
+
 function registerAppProtocol() {
   protocol.handle(APP_SCHEME, async (request) => {
     try {
       const reqUrl = new URL(request.url);
+      if (reqUrl.host !== APP_HOST) {
+        return new Response('Forbidden', { status: 403 });
+      }
       let relPath = decodeURIComponent(reqUrl.pathname || '/');
       if (relPath === '/' || relPath === '') {
         relPath = '/index.html';
@@ -140,7 +171,7 @@ function registerAppProtocol() {
       const normalized = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
       let filePath = path.join(RENDERER_DIR, normalized);
 
-      if (!filePath.startsWith(RENDERER_DIR)) {
+      if (filePath !== RENDERER_DIR && !filePath.startsWith(RENDERER_DIR + path.sep)) {
         return new Response('Forbidden', { status: 403 });
       }
       if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
@@ -153,7 +184,11 @@ function registerAppProtocol() {
       const data = await fs.promises.readFile(filePath);
       return new Response(data, {
         status: 200,
-        headers: { 'Content-Type': contentType }
+        headers: {
+          'Content-Type': contentType,
+          'Content-Security-Policy': RENDERER_CSP,
+          'X-Content-Type-Options': 'nosniff'
+        }
       });
     } catch (err) {
       console.error('app:// protocol error:', err);
@@ -251,6 +286,10 @@ function createMainWindow() {
     } catch (_) {
       event.preventDefault();
     }
+  });
+
+  mainWindow.webContents.on('will-attach-webview', (event) => {
+    event.preventDefault();
   });
 
   mainWindow.on('close', (event) => {
@@ -412,11 +451,12 @@ function registerIpcHandlers() {
       throw new Error('Missing decrypted file data');
     }
     const dir = getDecryptedTempDir();
-    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     const targetPath = path.join(dir, `${Date.now()}-${safeName}`);
-    await fs.promises.writeFile(targetPath, Buffer.from(bytes));
+    await fs.promises.writeFile(targetPath, Buffer.from(bytes), { mode: 0o600 });
     const errMsg = await shell.openPath(targetPath);
     if (errMsg) {
+      await fs.promises.unlink(targetPath).catch(() => {});
       throw new Error(errMsg);
     }
     return targetPath;
@@ -432,6 +472,18 @@ if (!gotSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
+    cleanupDecryptedTempDir();
+
+    const allowedOrigin = DEV_SERVER_URL ? new URL(DEV_SERVER_URL).origin : APP_ORIGIN;
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+      let origin = '';
+      try {
+        origin = new URL(webContents.getURL()).origin;
+      } catch (_) {}
+      const allowedPermissions = new Set(['media', 'notifications']);
+      callback(origin === allowedOrigin && allowedPermissions.has(permission));
+    });
+
     if (process.platform === 'darwin' && app.dock) {
       const appIconPath = path.join(__dirname, 'build', 'icon.png');
       if (fs.existsSync(appIconPath)) {

@@ -2,6 +2,7 @@ package com.enterprise.matrix.service;
 
 import com.enterprise.matrix.config.HazelcastConfig;
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -15,6 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Coordinates HTTP long-polling wakeups for /_matrix/client/v3/sync across a single node
@@ -34,6 +37,12 @@ public class SyncNotifier {
 
     private final ConcurrentHashMap<String, Set<Runnable>> userWaiters = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Set<Runnable>> deviceWaiters = new ConcurrentHashMap<>();
+    private final ExecutorService wakeupExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+    @PreDestroy
+    public void shutdown() {
+        wakeupExecutor.close();
+    }
 
     public SyncNotifier(ClusterSupport cluster, JsonMapper jsonMapper, MatrixMetrics metrics) {
         this.cluster = cluster;
@@ -118,7 +127,7 @@ public class SyncNotifier {
             Set<Runnable> waiters = userWaiters.get(userId);
             if (waiters != null) {
                 for (Runnable r : waiters) {
-                    r.run();
+                    dispatchWakeup(r);
                 }
             }
         }
@@ -129,10 +138,20 @@ public class SyncNotifier {
             Set<Runnable> waiters = deviceWaiters.get(key);
             if (waiters != null) {
                 for (Runnable r : waiters) {
-                    r.run();
+                    dispatchWakeup(r);
                 }
             }
         }
+    }
+
+    private void dispatchWakeup(Runnable r) {
+        wakeupExecutor.execute(() -> {
+            try {
+                r.run();
+            } catch (Exception e) {
+                log.warn("Error running sync wakeup callback: {}", e.getMessage());
+            }
+        });
     }
 
     private void publishRemoteWakeup(String kind, Set<String> ids) {

@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 
 /**
  * Pointer-drag resize hook for sidebars and composer panels.
@@ -19,9 +19,17 @@ export function useResizable({ storageKey, defaultSize, min, max, direction = 'r
 
   const sizeRef = useRef(size);
   sizeRef.current = size;
+  const cleanupDragRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      cleanupDragRef.current?.();
+    };
+  }, []);
 
   const onMouseDown = useCallback((e) => {
     e.preventDefault();
+    cleanupDragRef.current?.();
     const startPos = direction === 'top' ? e.clientY : e.clientX;
     const startSize = sizeRef.current;
     const isHorizontal = direction === 'left' || direction === 'right';
@@ -40,11 +48,16 @@ export function useResizable({ storageKey, defaultSize, min, max, direction = 'r
       setSize(next);
     };
 
-    const onMouseUp = () => {
+    const cleanup = () => {
       document.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseup', onMouseUp);
       document.body.style.userSelect = '';
       document.body.style.cursor = '';
+      cleanupDragRef.current = null;
+    };
+
+    const onMouseUp = () => {
+      cleanup();
       if (storageKey) {
         try {
           localStorage.setItem(storageKey, String(sizeRef.current));
@@ -52,6 +65,7 @@ export function useResizable({ storageKey, defaultSize, min, max, direction = 'r
       }
     };
 
+    cleanupDragRef.current = cleanup;
     document.addEventListener('mousemove', onMouseMove);
     document.addEventListener('mouseup', onMouseUp);
   }, [direction, max, min, storageKey]);

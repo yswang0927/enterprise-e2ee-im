@@ -1,15 +1,23 @@
 package com.enterprise.matrix.config;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
+import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.io.IOException;
 import java.util.List;
 
 @Configuration
@@ -30,10 +38,10 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        // Matrix C-S endpoints must be reachable by arbitrary web clients (Element Web / Cinny).
+        // Matrix C-S endpoints must be reachable by arbitrary web clients (Element Web / Cinny / Electron app://).
         // Auth uses Bearer tokens, not cookies, so wildcard origins are spec-compliant without credentials.
-        // Scope CORS strictly to protocol paths; never expose /actuator or admin endpoints cross-origin.
-        for (String path : new String[]{"/_matrix/**", "/.well-known/**"}) {
+        // Scope CORS strictly to client/media protocol paths; never expose /actuator or /_matrix/admin/** cross-origin.
+        for (String path : new String[]{"/_matrix/client/**", "/_matrix/media/**", "/.well-known/**"}) {
             registry.addMapping(path)
                     .allowedOriginPatterns(allowedOriginPatterns)
                     .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
@@ -84,5 +92,37 @@ public class WebConfig implements WebMvcConfigurer {
         return factory -> factory.addConnectorCustomizers(
                 connector -> connector.setEncodedSolidusHandling("passthrough")
         );
+    }
+
+    @Bean
+    public FilterRegistrationBean<OncePerRequestFilter> securityHeadersFilter() {
+        FilterRegistrationBean<OncePerRequestFilter> registration = new FilterRegistrationBean<>();
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
+        registration.setFilter(new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(
+                    HttpServletRequest request,
+                    HttpServletResponse response,
+                    FilterChain filterChain
+            ) throws ServletException, IOException {
+                if (!response.containsHeader("X-Content-Type-Options")) {
+                    response.setHeader("X-Content-Type-Options", "nosniff");
+                }
+                if (!response.containsHeader("X-Frame-Options")) {
+                    response.setHeader("X-Frame-Options", "DENY");
+                }
+                if (!response.containsHeader("Referrer-Policy")) {
+                    response.setHeader("Referrer-Policy", "no-referrer");
+                }
+                String uri = request.getRequestURI();
+                if (uri != null && (uri.startsWith("/_matrix/admin/")
+                        || uri.startsWith("/_matrix/client/v3/login")
+                        || uri.startsWith("/_matrix/client/v3/register"))) {
+                    response.setHeader("Cache-Control", "no-store");
+                }
+                filterChain.doFilter(request, response);
+            }
+        });
+        return registration;
     }
 }

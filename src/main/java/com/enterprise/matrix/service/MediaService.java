@@ -146,7 +146,8 @@ public class MediaService {
             throw MatrixException.notFound("Media file missing");
         }
         return new MediaResource(
-                Files.readAllBytes(file),
+                file,
+                Files.size(file),
                 (String) row.get("content_type"),
                 (String) row.get("file_name")
         );
@@ -204,5 +205,5 @@ public class MediaService {
         return cleaned.length() > 255 ? cleaned.substring(0, 255) : cleaned;
     }
 
-    public record MediaResource(byte[] bytes, String contentType, String fileName) {}
+    public record MediaResource(Path file, long contentLength, String contentType, String fileName) {}
 }
