@@ -24,6 +24,8 @@ win:
         - arm64
 linux:
   category: Network;InstantMessaging
+  maintainer: yswang
+  syncDesktopName: true
   target:
     - target: AppImage
       arch:
