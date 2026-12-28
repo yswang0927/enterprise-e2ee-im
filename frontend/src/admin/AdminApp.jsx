@@ -810,7 +810,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
         <Button intent={Intent.PRIMARY} icon="new-person" text="新建用户" onClick={() => setCreateOpen(true)} />
       </div>
 
-      <form className="admin-toolbar" onSubmit={handleSearchSubmit}>
+      <form className="admin-toolbar admin-toolbar-sticky" onSubmit={handleSearchSubmit}>
         <InputGroup
           className="admin-toolbar-grow"
           leftIcon="search"
@@ -1347,7 +1347,7 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
         <Button icon="refresh" loading={loading} onClick={loadLogs} text="刷新" />
       </div>
 
-      <form className="admin-toolbar" onSubmit={handleFilterSubmit}>
+      <form className="admin-toolbar admin-toolbar-sticky" onSubmit={handleFilterSubmit}>
         <InputGroup
           leftIcon="user"
           placeholder="操作人 (如 admin)"
@@ -1864,7 +1864,7 @@ export default function AdminApp() {
     <div className="admin-console">
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
-      <Navbar fixedToTop={false}>
+      <Navbar fixedToTop style={{zIndex:100}}>
         <NavbarGroup align={Alignment.START}>
           <NavbarHeading className="admin-navbar-brand">
             <img src="/assets/logo.png" alt="Logo" className="admin-navbar-logo" />
