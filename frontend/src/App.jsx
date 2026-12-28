@@ -37,6 +37,8 @@ import CreateGroupModal from './client/CreateGroupModal.jsx';
 import SearchModal from './client/SearchModal.jsx';
 import ProfileModal from './client/ProfileModal.jsx';
 
+import { copyText } from "./client/utils.js";
+
 const DEFAULT_BASE_URL = getInitialBaseUrl();
 
 const SESSIONS_STORAGE_KEY = 'im_matrix_sessions_v1';
@@ -2677,9 +2679,24 @@ export default function App() {
             <Callout intent={Intent.WARNING} icon="warning-sign" style={{ marginBottom: '12px' }}>
               检测到当前账号在服务端尚未开启密钥备份。
             </Callout>
-            <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#374151', margin: 0 }}>
-              开启后系统会为您生成一把恢复密钥（Recovery Key），并将本机的历史 Megolm 会话密钥加密备份到服务端。以后更换电脑或重新登录时，输入恢复密钥即可解密历史消息。
-            </p>
+            <div>
+              <p className="wc-prof-backup-desc">
+                端到端加密消息仅在您的设备上解密。更换设备、清理本地数据或退出登录后，
+                本机保存的会话密钥会丢失，历史加密消息将无法再解密。
+                开启备份后，可将会话密钥安全托管至服务端，在新设备登录时恢复全部历史消息。
+              </p>
+
+              <div className="wc-prof-backup-points">
+                <div className="wc-prof-backup-point">
+                  <Icon icon="lock" size={14} intent={Intent.SUCCESS} />
+                  <span>密钥先在本机用恢复密钥加密，服务端仅存密文，无法读取聊天内容。</span>
+                </div>
+                <div className="wc-prof-backup-point">
+                  <Icon icon="key" size={14} intent={Intent.WARNING} />
+                  <span>恢复密钥是解锁备份的唯一凭证，服务端不保存明文，请务必离线妥善保管，不要与他人分享！</span>
+                </div>
+              </div>
+            </div>
           </DialogBody>
           <DialogFooter
             actions={
@@ -2820,11 +2837,14 @@ export default function App() {
         >
           <DialogBody>
             <Callout intent={Intent.WARNING} icon="warning-sign" style={{ marginBottom: '12px' }}>
-              换新设备或清空本地缓存后，需要输入此密钥才能解密历史加密消息。服务端不保存此明文密钥。
+              <div>
+                <p>换新设备或清空本地缓存后，需要输入此密钥才能解密历史加密消息。服务端不保存此明文密钥。</p>
+                <div>请将此恢复密钥保存到安全的地方，不要与他人分享！</div>
+              </div>
             </Callout>
             <div className="recovery-key-box">{generatedRecoveryKey}</div>
             {recoveryCopied && (
-              <Callout intent={Intent.SUCCESS} icon="tick" style={{ marginTop: '10px' }}>
+              <Callout intent={Intent.SUCCESS} icon="tick" compact={true} style={{ marginTop: '10px' }}>
                 恢复密钥已复制到剪贴板，请妥善保存！
               </Callout>
             )}
@@ -2836,9 +2856,10 @@ export default function App() {
                   intent={recoveryCopied ? Intent.SUCCESS : Intent.PRIMARY}
                   icon={recoveryCopied ? 'tick' : 'clipboard'}
                   text={recoveryCopied ? '已复制' : '复制密钥'}
+                  disabled={recoveryCopied}
                   onClick={async () => {
                     try {
-                      await navigator.clipboard?.writeText(generatedRecoveryKey);
+                      await copyText(generatedRecoveryKey)
                     } catch (_) {
                       // Fallback for restricted contexts
                     }
@@ -2872,7 +2893,7 @@ export default function App() {
           <form onSubmit={handleRestoreKeyBackup}>
             <DialogBody>
               <Callout compact={true} intent={Intent.PRIMARY} icon="info-sign" style={{ marginBottom: '12px' }}>
-                输入之前保存的 Recovery Key，从服务端拉取并解密备份的 Megolm 历史会话密钥。
+                输入之前保存的 Recovery Key，从服务端拉取历史会话密钥并自动解密历史消息。
               </Callout>
               <TextArea
                 fill

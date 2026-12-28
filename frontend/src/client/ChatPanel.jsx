@@ -1,6 +1,6 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { Virtuoso } from 'react-virtuoso';
-import { Button, Callout, Icon, Intent, NonIdealState, Popover, Position, Tag, TextArea } from '@blueprintjs/core';
+import { Button, ButtonGroup, Callout, Icon, Intent, NonIdealState, Popover, Position, Tag, TextArea, Divider } from '@blueprintjs/core';
 import UserAvatar from './UserAvatar.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
 import { useResizable } from './useResizable.js';
@@ -320,17 +320,49 @@ export default function ChatPanel({
   const timelineItemsRef = useRef(timelineItems);
   timelineItemsRef.current = timelineItems;
 
+  // ==================== 消息列表滚动控制 ====================
+  // 新消息/高度变化的跟随交给 followOutput（使用 'auto' 而非 'smooth'，避免动画与
+  // 动态高度叠加导致跳动/滚不到底）。这里只处理「切换会话」和「自己发出新消息」
+  // 两种需要强制贴底的显式意图。
+  const lastItemKeyRef = useRef(null);
+
+  const scrollTimelineToBottom = useCallback(() => {
+    try {
+      virtuosoRef.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'auto' });
+    } catch (_) {}
+  }, []);
+
+  // 切换会话：重置并在下一帧滚到底（解密/图片加载后的高度变化由 followOutput 兜底）
+  useEffect(() => {
+    lastItemKeyRef.current = null;
+    const raf = requestAnimationFrame(() => scrollTimelineToBottom());
+    const timer = setTimeout(() => scrollTimelineToBottom(), 180);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
+  }, [currentRoom?.roomId, scrollTimelineToBottom]);
+
+  // 自己发出新消息：无论此前是否上翻，都强制滚到底
+  useEffect(() => {
+    const last = timelineItems[timelineItems.length - 1];
+    const lastKey = last?.key ?? null;
+    const isMyNewEvent =
+      last?.kind === 'event' &&
+      last.ev?.getSender() === me.userId &&
+      lastKey !== lastItemKeyRef.current;
+    lastItemKeyRef.current = lastKey;
+    if (isMyNewEvent) {
+      scrollTimelineToBottom();
+      // 本地加密消息解密/图片加载后高度会变化，短延时补滚一次确保完全到底
+      const timer = setTimeout(() => scrollTimelineToBottom(), 120);
+      return () => clearTimeout(timer);
+    }
+  }, [timelineItems, me.userId, scrollTimelineToBottom]);
+
   // Keep Virtuoso scroll anchored when older messages are prepended
   useEffect(() => {
-    const roomId = currentRoom?.roomId || null;
     const firstMsgKey = messages.length > 0 ? messages[0].getId() : null;
-    if (prevRoomIdRef.current !== roomId) {
-      prevRoomIdRef.current = roomId;
-      prevFirstMsgKeyRef.current = firstMsgKey;
-      setFirstItemIndex(1_000_000);
-      setHasMoreHistory(true);
-      return;
-    }
     if (prevFirstMsgKeyRef.current && firstMsgKey && prevFirstMsgKeyRef.current !== firstMsgKey) {
       const movedIdx = messages.findIndex((m) => m.getId() === prevFirstMsgKeyRef.current);
       if (movedIdx > 0) {
@@ -338,7 +370,7 @@ export default function ChatPanel({
       }
     }
     prevFirstMsgKeyRef.current = firstMsgKey;
-  }, [currentRoom?.roomId, messages]);
+  }, [messages]);
 
   useEffect(() => {
     if (!onRegisterScrollToEvent) return;
@@ -370,11 +402,12 @@ export default function ChatPanel({
   };
 
   const renderTimelineItem = (_index, row) => {
+    const lastRowStyle = row === timelineItems[timelineItems.length - 1] ? { paddingBottom: '20px' } : undefined;
     if (row.kind === 'outbox') {
       const item = row.item;
       const myProf = resolveSenderProfile(me.userId);
       return (
-        <div className="wc-virtuoso-row-wrap">
+        <div className="wc-virtuoso-row-wrap" style={lastRowStyle}>
           <div className="wc-msg-row fb-row mine fb-single">
             <UserAvatar
               userId={me.userId}
@@ -444,7 +477,7 @@ export default function ChatPanel({
     const senderProf = resolveSenderProfile(senderId);
 
     return (
-      <div className="wc-virtuoso-row-wrap">
+      <div className="wc-virtuoso-row-wrap" style={lastRowStyle}>
         {showTimeDivider && msgTs > 0 && (
           <div className="fb-time-divider" title={formatFullTime(msgTs)}>
             <span>{formatFriendlyTime(msgTs)}</span>
@@ -521,7 +554,7 @@ export default function ChatPanel({
                 {!isRedacted && !isDecryptionFailure && isEncrypted && (
                   <span
                     className="fb-e2ee-dot"
-                    title="E2EE Megolm 已加密验证"
+                    title="E2EE 已加密验证"
                   >
                     <Icon icon="lock" size={10} />
                   </span>
@@ -551,53 +584,56 @@ export default function ChatPanel({
 
               {!isRedacted && (
                 <div className={`wc-hover-toolbar ${isMine ? 'mine' : ''}`}>
-                  <Button
-                    size="small"
-                    variant="minimal"
-                    icon="nest"
-                    title="回复此消息"
-                    onClick={() =>
-                      onSetReplyingTo({
-                        roomId: currentRoom.roomId,
-                        eventId: evId,
-                        sender: senderProf.displayName,
-                        preview: getEventPreview(ev, evId)
-                      })
-                    }
-                  />
-                  {isMine && !isMedia && !isDecryptionFailure && (
+                  <ButtonGroup variant="minimal">
                     <Button
                       size="small"
                       variant="minimal"
-                      icon="edit"
-                      title="编辑消息"
-                      onClick={() => onStartEdit(evId, displayBody)}
+                      icon="nest"
+                      title="回复此消息"
+                      onClick={() =>
+                        onSetReplyingTo({
+                          roomId: currentRoom.roomId,
+                          eventId: evId,
+                          sender: senderProf.displayName,
+                          preview: getEventPreview(ev, evId)
+                        })
+                      }
                     />
-                  )}
-                  {isMine && (
-                    <Button
-                      size="small"
-                      variant="minimal"
-                      icon="undo"
-                      intent={Intent.DANGER}
-                      title="撤回消息"
-                      onClick={() => onRedactMessage(evId)}
-                    />
-                  )}
-                  {quickReactions.map((emoji) => {
-                    const myReactEvId = reactionMap[emoji]?.senders?.get(me.userId) || null;
-                    return (
-                      <button
-                        key={emoji}
-                        type="button"
-                        className={`quick-react-btn ${myReactEvId ? 'active' : ''}`}
-                        title={myReactEvId ? `取消 ${emoji}` : `回应 ${emoji}`}
-                        onClick={() => onToggleReaction(evId, emoji, myReactEvId)}
-                      >
-                        {emoji}
-                      </button>
-                    );
-                  })}
+                    <Divider />
+                    {isMine && !isMedia && !isDecryptionFailure && (
+                      <Button
+                        size="small"
+                        variant="minimal"
+                        icon="edit"
+                        title="编辑消息"
+                        onClick={() => onStartEdit(evId, displayBody)}
+                      />
+                    )}
+                    {isMine && (
+                      <Button
+                        size="small"
+                        variant="minimal"
+                        icon="undo"
+                        intent={Intent.DANGER}
+                        title="撤回消息"
+                        onClick={() => onRedactMessage(evId)}
+                      />
+                    )}
+                    {quickReactions.map((emoji) => {
+                      const myReactEvId = reactionMap[emoji]?.senders?.get(me.userId) || null;
+                      return (
+                        <Button
+                          size="small"
+                          variant="minimal"
+                          key={emoji}
+                          active={myReactEvId !== null}
+                          title={myReactEvId ? `取消 ${emoji}` : `回应 ${emoji}`}
+                          onClick={() => onToggleReaction(evId, emoji, myReactEvId)}
+                          text={emoji}
+                        />
+                      );
+                    })}
+                  </ButtonGroup>
                 </div>
               )}
             </div>
@@ -606,6 +642,17 @@ export default function ChatPanel({
       </div>
     );
   };
+
+  // 切换会话时同步重置锚点：Virtuoso 以 key={roomId} 重新挂载，必须在挂载的同一帧
+  // 就拿到正确的 firstItemIndex（而非等 useEffect 异步 set），否则 initialTopMostItemIndex
+  // 会基于上一个房间的旧 firstItemIndex 计算，导致初始定位偏离、无法贴底。
+  const currentRoomId = currentRoom?.roomId || null;
+  if (prevRoomIdRef.current !== currentRoomId) {
+    prevRoomIdRef.current = currentRoomId;
+    prevFirstMsgKeyRef.current = messages.length > 0 ? messages[0].getId() : null;
+    setFirstItemIndex(1_000_000);
+    setHasMoreHistory(true);
+  }
 
   if (!currentRoom) {
     return (
@@ -644,7 +691,7 @@ export default function ChatPanel({
           <div style={{ minWidth: 0 }}>
             <div className="chat-title">
               {client.isRoomEncrypted(currentRoom.roomId) && (
-                <Icon icon="lock" size={14} intent={Intent.SUCCESS} style={{ marginRight: '6px' }} />
+                <Icon icon="lock" size={14} intent={Intent.SUCCESS} />
               )}
               {currentRoom.name || currentRoom.roomId}
               {isPinned && (
@@ -690,11 +737,11 @@ export default function ChatPanel({
         <Virtuoso
           key={currentRoom.roomId}
           ref={virtuosoRef}
-          style={{ height: '100%', width: '100%' }}
+          style={{ height: '100%', width: '100%', overflowX: 'hidden'}}
           data={timelineItems}
           firstItemIndex={firstItemIndex}
           initialTopMostItemIndex={Math.max(0, timelineItems.length - 1)}
-          followOutput={(isAtBottom) => (isAtBottom ? 'smooth' : false)}
+          followOutput={(isAtBottom) => (isAtBottom ? 'auto' : false)}
           atBottomThreshold={80}
           startReached={handleLoadOlder}
           computeItemKey={(_idx, item) => item.key}
@@ -704,8 +751,7 @@ export default function ChatPanel({
               <div style={{ padding: '10px 20px 4px', textAlign: 'center', fontSize: '11px', color: '#9ca3af' }}>
                 {loadingHistory ? '正在加载更早历史消息...' : hasMoreHistory ? '上滑加载更早消息' : '已显示全部历史消息'}
               </div>
-            ),
-            Footer: () => <div style={{ height: '24px' }} />
+            )
           }}
         />
       </div>
