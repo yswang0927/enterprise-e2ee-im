@@ -489,6 +489,10 @@ export default function ChatPanel({
               <div
                 className={`msg-bubble fb-bubble ${isMine ? 'mine' : ''} ${groupPosClass} ${highlightedEventId === evId ? 'msg-highlight' : ''} ${reactionList.length > 0 ? 'has-reactions' : ''}`}
               >
+                {isGroupStart && (
+                  <span className={`msg-bubble-arrow ${isMine ? 'mine' : ''}`}><svg width="9" height="8" viewBox="0 0 9 8" fill="none" xmlns="http://www.w3.org/2000/svg"><path fillRule="evenodd" clipRule="evenodd" d="M9.00004 8V0H4.82847C3.04666 0 2.15433 2.15428 3.41426 3.41421L8.00004 8H9.00004Z"></path></svg></span>
+                )}
+
                 {replyToId && (
                   <div
                     className="reply-quote"
