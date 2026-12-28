@@ -1,3 +1,8 @@
+html {
+  /* Adaptive root font-size anchored at 16px for BlueprintJS compatibility */
+  font-size: clamp(14px, 12px + 0.25vw, 18px);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -17,20 +22,25 @@ body {
   align-items: center;
   justify-content: center;
 }
+
 .space-between {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
+
 .flex-1 {
   flex: 1;
 }
+
 .flex-start {
   justify-content: flex-start;
 }
+
 .flex-end {
   justify-content: flex-end;
 }
+
 .nowrap {
   white-space: nowrap;
 }
@@ -48,20 +58,22 @@ textarea::placeholder {
 .bp6-button-text {
   white-space: nowrap;
 }
+
 .bp6-button.bp6-small .bp6-button-text {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .bp6-small .bp6-icon>svg {
-  width: 14px;
-  height: 14px;
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 /* 修复BP问题 */
 .bp6-alert-body .bp6-icon {
   margin-right: calc(var(--bp-surface-spacing) * 2);
 }
-.bp6-alert-body > .bp6-icon {
+
+.bp6-alert-body>.bp6-icon {
   margin-right: calc(var(--bp-surface-spacing) * 5);
 }
 
@@ -70,51 +82,52 @@ textarea::placeholder {
   align-items: center;
   justify-content: center;
   height: 100vh;
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 45%, #f8fafc 100%);
 }
 
 .login-card {
   background: #fff;
-  padding: 30px;
-  border-radius: 12px;
+  padding: 1.875rem;
+  border-radius: 0.75rem;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
-  width: 420px;
+  width: 26.25rem;
 }
 
 .login-card h2 {
-  font-size: 20px;
-  margin-bottom: 6px;
+  font-size: 1.25rem;
+  margin-bottom: 0.375rem;
 }
 
 .sub {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #6b7280;
-  margin-bottom: 18px;
+  margin-bottom: 1.125rem;
 }
 
 .field {
-  margin-bottom: 14px;
+  margin-bottom: 0.875rem;
 }
 
 .field label {
   display: block;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #374151;
-  margin-bottom: 6px;
+  margin-bottom: 0.375rem;
   font-weight: 500;
 }
 
 .field input {
   width: 100%;
-  padding: 9px 12px;
+  padding: 0.5625rem 0.75rem;
   border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 14px;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
 }
 
 .quick-users {
   display: flex;
-  gap: 6px;
-  margin-bottom: 14px;
+  gap: 0.375rem;
+  margin-bottom: 0.875rem;
   flex-wrap: wrap;
 }
 
@@ -122,9 +135,9 @@ textarea::placeholder {
   background: #eff6ff;
   color: #1d4ed8;
   border: 1px solid #bfdbfe;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 12px;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
   cursor: pointer;
 }
 
@@ -137,9 +150,9 @@ textarea::placeholder {
   background: #2563eb;
   color: #fff;
   border: none;
-  padding: 10px 16px;
-  border-radius: 6px;
-  font-size: 14px;
+  padding: 0.625rem 1rem;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
 }
@@ -154,14 +167,14 @@ textarea::placeholder {
 }
 
 .err-text {
-  margin-top: 12px;
-  font-size: 12px;
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
   color: #dc2626;
 }
 
 .app-grid {
   display: grid;
-  grid-template-columns: 280px 1fr 340px;
+  grid-template-columns: 17.5rem 1fr 21.25rem;
   height: 100vh;
 }
 
@@ -174,7 +187,7 @@ textarea::placeholder {
 }
 
 .me-bar {
-  padding: 14px;
+  padding: 0.875rem;
   background: #f9fafb;
   border-bottom: 1px solid #e5e7eb;
   display: flex;
@@ -184,21 +197,21 @@ textarea::placeholder {
 
 .me-name {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .me-meta {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #6b7280;
-  margin-top: 2px;
+  margin-top: 0.125rem;
 }
 
 .sec-head {
-  height: 56px;
-  min-height: 56px;
+  height: 3.5rem;
+  min-height: 3.5rem;
   flex-shrink: 0;
-  padding: 0 14px;
-  font-size: 13px;
+  padding: 0 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: #374151;
   background: var(--bp-palette-light-gray-5);
@@ -220,14 +233,14 @@ textarea::placeholder {
 }
 
 .sec-list li {
-  padding: 9px 14px;
-  font-size: 13px;
+  padding: 0.5625rem 0.875rem;
+  font-size: 0.8125rem;
   border-bottom: 1px solid #f3f4f6;
   cursor: pointer;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .sec-list li:hover {
@@ -243,11 +256,11 @@ textarea::placeholder {
 .badge {
   background: #ef4444;
   color: #fff;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 999px;
-  min-width: 18px;
+  padding: 0.0625rem 0.375rem;
+  border-radius: 62.4375rem;
+  min-width: 1.125rem;
   text-align: center;
 }
 
@@ -255,9 +268,9 @@ textarea::placeholder {
   background: #e5e7eb;
   color: #1f2937;
   border: none;
-  padding: 3px 8px;
-  border-radius: 4px;
-  font-size: 11px;
+  padding: 0.1875rem 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.6875rem;
   cursor: pointer;
 }
 
@@ -272,6 +285,9 @@ textarea::placeholder {
 }
 
 .chat-pane {
+  flex: 1;
+  min-width: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   background: #f9fafb;
@@ -279,10 +295,10 @@ textarea::placeholder {
 }
 
 .chat-head {
-  height: 56px;
-  min-height: 56px;
+  height: 3.5rem;
+  min-height: 3.5rem;
   flex-shrink: 0;
-  padding: 0 20px;
+  padding: 0 1.25rem;
   background: var(--bp-palette-light-gray-5);
   border-bottom: 1px solid #e5e7eb;
   display: flex;
@@ -293,32 +309,33 @@ textarea::placeholder {
 .chat-title {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 15px;
+  gap: 0.375rem;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 
 .chat-sub {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #6b7280;
-  margin-top: 2px;
+  margin-top: 0.125rem;
 }
 
 .msg-list {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 20px;
+  padding: 1rem 1.25rem 1.5rem;
+  background: #ffffff;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
 }
 
 .msg-bubble {
   position: relative;
   max-width: 72%;
-  min-width: 60px;
-  padding: 10px 14px;
-  border-radius: 10px;
+  min-width: 3.75rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.625rem;
   background: #fff;
   border: 1px solid #e5e7eb;
   align-self: flex-start;
@@ -337,51 +354,59 @@ textarea::placeholder {
   line-height: 1;
   font-size: 0;
 }
+
 .msg-bubble-arrow:not(.mine) {
   left: -0.5rem;
 }
+
 .msg-bubble-arrow.mine {
   left: auto;
   right: -0.5rem;
 }
+
 .msg-bubble-arrow svg {
   width: .5625rem;
   height: .5rem;
 }
+
 .msg-bubble-arrow.mine svg {
   transform: scaleX(-1);
 }
+
 .msg-bubble-arrow.mine svg path {
   fill: #0084ff;
 }
+
 .msg-bubble-arrow:not(.mine) svg path {
   fill: #f0f2f5;
 }
+
 .wc-msg-row.fb-single .msg-bubble:not(.mine),
 .wc-msg-row.fb-first .msg-bubble:not(.mine) {
   border-top-left-radius: 0 !important;
 }
+
 .wc-msg-row.fb-single .msg-bubble.mine,
 .wc-msg-row.fb-first .msg-bubble.mine {
   border-top-right-radius: 0 !important;
 }
 
 .msg-sender {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #6b7280;
-  margin-bottom: 4px;
+  margin-bottom: 0.25rem;
 }
 
 .msg-text {
-  font-size: 14px;
+  font-size: 0.875rem;
   word-break: break-word;
   white-space: pre-wrap;
 }
 
 .msg-tag {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #059669;
-  margin-top: 4px;
+  margin-top: 0.25rem;
   font-family: ui-monospace, Menlo, monospace;
 }
 
@@ -390,30 +415,30 @@ textarea::placeholder {
 }
 
 .composer {
-  padding: 12px 16px;
+  padding: 0.75rem 1rem;
   background: #fff;
   border-top: 1px solid #e5e7eb;
   display: flex;
-  gap: 10px;
+  gap: 0.625rem;
 }
 
 .composer input {
   flex: 1;
-  padding: 10px 12px;
+  padding: 0.625rem 0.75rem;
   border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 14px;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
 }
 
 .composer button {
-  padding: 10px 18px;
+  padding: 0.625rem 1.125rem;
   width: auto;
 }
 
 .empty-hint {
   margin: auto;
   color: #9ca3af;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .log-pane {
@@ -433,16 +458,16 @@ textarea::placeholder {
 .log-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 10px;
+  padding: 0.625rem;
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 11px;
+  font-size: 0.6875rem;
   line-height: 1.5;
 }
 
 .log-row {
-  margin-bottom: 6px;
+  margin-bottom: 0.375rem;
   border-bottom: 1px dashed #374151;
-  padding-bottom: 4px;
+  padding-bottom: 0.25rem;
   word-break: break-all;
 }
 
@@ -466,9 +491,9 @@ textarea::placeholder {
   background: #f3f4f6;
   color: #374151;
   border: 1px solid #d1d5db;
-  padding: 0 12px;
-  border-radius: 6px;
-  font-size: 13px;
+  padding: 0 0.75rem;
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -485,20 +510,20 @@ textarea::placeholder {
 .media-image-wrap {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0.25rem;
 }
 
 .media-img {
-  max-width: 280px;
-  max-height: 240px;
-  border-radius: 8px;
+  max-width: 17.5rem;
+  max-height: 15rem;
+  border-radius: 0.5rem;
   display: block;
   object-fit: cover;
   border: 1px solid #e5e7eb;
 }
 
 .media-caption {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #6b7280;
 }
 
@@ -506,24 +531,24 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0.75rem;
   background: rgba(255, 255, 255, 0.75);
-  padding: 8px 10px;
-  border-radius: 6px;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.375rem;
   border: 1px solid #e5e7eb;
-  min-width: 220px;
+  min-width: 13.75rem;
 }
 
 .media-file-name {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   word-break: break-all;
 }
 
 .media-file-size {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #6b7280;
-  margin-top: 2px;
+  margin-top: 0.125rem;
 }
 
 .media-dl-btn {
@@ -532,33 +557,33 @@ textarea::placeholder {
 }
 
 .media-loading {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #6b7280;
 }
 
 .media-err {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #dc2626;
 }
 
 .backup-bar {
-  padding: 8px 14px;
+  padding: 0.5rem 0.875rem;
   background: #f0fdf4;
   border-bottom: 1px solid #dcfce7;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .backup-status {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #166534;
   font-weight: 500;
 }
 
 .backup-actions {
   display: flex;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .modal-backdrop {
@@ -573,51 +598,51 @@ textarea::placeholder {
 
 .modal-card {
   background: #fff;
-  width: 440px;
-  padding: 22px;
-  border-radius: 10px;
+  width: 27.5rem;
+  padding: 1.375rem;
+  border-radius: 0.625rem;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
 }
 
 .modal-card h3 {
-  font-size: 16px;
-  margin-bottom: 8px;
+  font-size: 1rem;
+  margin-bottom: 0.5rem;
 }
 
 .modal-desc {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #4b5563;
   line-height: 1.5;
-  margin-bottom: 12px;
+  margin-bottom: 0.75rem;
 }
 
 .recovery-key-box {
   background: #111827;
   color: #34d399;
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 13px;
-  padding: 12px;
-  border-radius: 6px;
+  font-size: 0.8125rem;
+  padding: 0.75rem;
+  border-radius: 0.375rem;
   word-break: break-all;
   user-select: all;
-  margin-bottom: 14px;
+  margin-bottom: 0.875rem;
 }
 
 .recovery-input {
   width: 100%;
-  padding: 10px;
+  padding: 0.625rem;
   border: 1px solid #d1d5db;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 12px;
-  margin-bottom: 14px;
+  font-size: 0.75rem;
+  margin-bottom: 0.875rem;
   resize: none;
 }
 
 .modal-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .outbox-bubble {
@@ -629,25 +654,25 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-top: 6px;
+  gap: 0.625rem;
+  margin-top: 0.375rem;
 }
 
 .outbox-actions {
   display: flex;
-  gap: 4px;
+  gap: 0.25rem;
 }
 
 .outbox-banner {
-  padding: 7px 16px;
+  padding: 0.4375rem 1rem;
   background: #fffbeb;
   border-top: 1px solid #fde68a;
   color: #92400e;
-  font-size: 12px;
+  font-size: 0.75rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 0.625rem;
 }
 
 .e2ee-warn-banner {
@@ -660,8 +685,8 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 4px;
+  gap: 0.75rem;
+  margin-bottom: 0.25rem;
 }
 
 .msg-head-row .msg-sender {
@@ -670,7 +695,7 @@ textarea::placeholder {
 
 .msg-quick-react {
   display: flex;
-  gap: 2px;
+  gap: 0.125rem;
   opacity: 0;
   transition: opacity 0.15s ease;
 }
@@ -682,9 +707,9 @@ textarea::placeholder {
 .quick-react-btn {
   background: transparent;
   border: none;
-  border-radius: 4px;
-  padding: 1px 4px;
-  font-size: 12px;
+  border-radius: 0.25rem;
+  padding: 0.0625rem 0.25rem;
+  font-size: 0.75rem;
   cursor: pointer;
   line-height: 1.2;
 }
@@ -700,19 +725,19 @@ textarea::placeholder {
 .msg-reactions {
   display: flex;
   flex-wrap: nowrap;
-  gap: 5px;
-  margin-top: 6px;
+  gap: 0.3125rem;
+  margin-top: 0.375rem;
 }
 
 .reaction-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: 999px;
+  gap: 0.25rem;
+  padding: 0.125rem 0.4375rem;
+  border-radius: 62.4375rem;
   border: 1px solid #d1d5db;
   background: rgba(255, 255, 255, 0.85);
-  font-size: 12px;
+  font-size: 0.75rem;
   cursor: pointer;
   color: #374151;
 }
@@ -730,7 +755,7 @@ textarea::placeholder {
 }
 
 .reaction-count {
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 .msg-redacted {
@@ -739,16 +764,16 @@ textarea::placeholder {
 }
 
 .msg-edited {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #6b7280;
 }
 
 .reply-quote {
-  border-left: 3px solid #3b82f6;
+  border-left: 0.1875rem solid #3b82f6;
   background: rgba(59, 130, 246, 0.08);
-  border-radius: 4px;
-  padding: 5px 8px;
-  margin-bottom: 6px;
+  border-radius: 0.25rem;
+  padding: 0.3125rem 0.5rem;
+  margin-bottom: 0.375rem;
   cursor: pointer;
 }
 
@@ -757,19 +782,19 @@ textarea::placeholder {
 }
 
 .reply-quote-sender {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #1d4ed8;
-  margin-bottom: 2px;
+  margin-bottom: 0.125rem;
 }
 
 .reply-quote-body {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #4b5563;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 360px;
+  max-width: 22.5rem;
 }
 
 .msg-highlight {
@@ -786,17 +811,17 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 7px 16px;
+  gap: 0.625rem;
+  padding: 0.4375rem 1rem;
   background: #eff6ff;
   border-top: 1px solid #bfdbfe;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .reply-composer-info {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 0.25rem;
   min-width: 0;
   overflow: hidden;
 }
@@ -825,7 +850,7 @@ textarea::placeholder {
 }
 
 .wc-rail {
-  width: 64px;
+  width: 4rem;
   flex-shrink: 0;
   background: #1e293b;
   color: #cbd5e1;
@@ -833,7 +858,7 @@ textarea::placeholder {
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  padding: 14px 6px;
+  padding: 0.875rem 0.375rem;
 }
 
 .wc-rail-top,
@@ -841,31 +866,31 @@ textarea::placeholder {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 0.625rem;
   width: 100%;
 }
 
 .wc-avatar {
   position: relative;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.625rem;
   background: #3b82f6;
   color: #fff;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 1rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 6px;
+  margin-bottom: 0.375rem;
 }
 
 .wc-status-dot {
   position: absolute;
-  right: -2px;
-  bottom: -2px;
-  width: 11px;
-  height: 11px;
+  right: -0.125rem;
+  bottom: -0.125rem;
+  width: 0.6875rem;
+  height: 0.6875rem;
   border-radius: 50%;
   border: 2px solid #1e293b;
   background: #9ca3af;
@@ -877,17 +902,17 @@ textarea::placeholder {
 
 .wc-rail-btn {
   position: relative;
-  width: 52px;
-  min-height: 48px !important;
-  padding: 6px 2px !important;
-  border-radius: 8px !important;
+  width: 3.25rem;
+  min-height: 3rem !important;
+  padding: 0.375rem 0.125rem !important;
+  border-radius: 0.5rem !important;
 }
 
 .wc-rail-btn-inner {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 0.1875rem;
 }
 
 .wc-rail-btn.active {
@@ -896,24 +921,24 @@ textarea::placeholder {
 }
 
 .wc-rail-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.1;
 }
 
 .wc-rail-badge {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  font-size: 12px !important;
-  padding: 0 5px !important;
-  min-width: 16px;
+  top: 0.125rem;
+  right: 0.125rem;
+  font-size: 0.75rem !important;
+  padding: 0 0.3125rem !important;
+  min-width: 1rem;
 }
 
 .wc-invite-callout {
   border-radius: 0 !important;
-  padding-top: 8px !important;
-  padding-bottom: 8px !important;
-  padding-right: 12px !important;
+  padding-top: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+  padding-right: 0.75rem !important;
 }
 
 .wc-e2ee-callout {
@@ -925,14 +950,14 @@ textarea::placeholder {
   flex: 1;
   display: flex;
   min-width: 0;
-  height: calc(100vh - 20px);
-  margin: 10px 10px 0 0;
-  border-radius: 12px;
+  height: calc(100vh - 1.25rem);
+  margin: 0.625rem 0.625rem 0 0;
+  border-radius: 0.75rem;
   overflow: hidden;
 }
 
 .wc-list-pane {
-  width: 280px;
+  width: 17.5rem;
   flex-shrink: 0;
   background: #fff;
   border-right: 1px solid #e5e7eb;
@@ -942,34 +967,34 @@ textarea::placeholder {
 }
 
 .wc-list-header {
-  height: 56px;
-  min-height: 56px;
+  height: 3.5rem;
+  min-height: 3.5rem;
   flex-shrink: 0;
-  padding: 0 12px;
+  padding: 0 0.75rem;
   background: var(--bp-palette-light-gray-5);
   border-bottom: 1px solid #e5e7eb;
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: center;
 }
 
 .wc-search-input {
   flex: 1;
-  padding: 7px 10px;
+  padding: 0.4375rem 0.625rem;
   border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 13px;
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
   background: #f9fafb;
 }
 
 .wc-icon-btn {
-  width: 30px;
-  height: 30px;
+  width: 1.875rem;
+  height: 1.875rem;
   border: 1px solid #d1d5db;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   background: #f9fafb;
   color: #374151;
-  font-size: 16px;
+  font-size: 1rem;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -981,26 +1006,26 @@ textarea::placeholder {
 .wc-invite-box {
   background: #eff6ff;
   border-bottom: 1px solid #bfdbfe;
-  padding: 8px 12px;
+  padding: 0.5rem 0.75rem;
 }
 
 .wc-invite-title {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #1d4ed8;
-  margin-bottom: 6px;
+  margin-bottom: 0.375rem;
 }
 
 .wc-invite-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
+  gap: 0.375rem;
+  margin-bottom: 0.25rem;
 }
 
 .wc-invite-name {
-  font-size: 12px;
+  font-size: 0.75rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1012,17 +1037,17 @@ textarea::placeholder {
 }
 
 .wc-empty-list {
-  padding: 28px 16px;
+  padding: 1.75rem 1rem;
   text-align: center;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #9ca3af;
 }
 
 .wc-conv-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
   cursor: pointer;
   border-bottom: 1px solid #f3f4f6;
 }
@@ -1041,13 +1066,13 @@ textarea::placeholder {
 
 .wc-conv-avatar {
   position: relative;
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: 0.5rem;
   background: #e0e7ff;
   color: #3730a3;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 0.9375rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1056,9 +1081,9 @@ textarea::placeholder {
 
 .wc-conv-lock {
   position: absolute;
-  right: -4px;
-  bottom: -4px;
-  font-size: 11px;
+  right: -0.25rem;
+  bottom: -0.25rem;
+  font-size: 0.6875rem;
 }
 
 .wc-conv-body {
@@ -1071,11 +1096,11 @@ textarea::placeholder {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .wc-conv-name {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: #111827;
   overflow: hidden;
@@ -1084,17 +1109,17 @@ textarea::placeholder {
 }
 
 .wc-conv-time {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #9ca3af;
   flex-shrink: 0;
 }
 
 .wc-conv-bottom {
-  margin-top: 3px;
+  margin-top: 0.1875rem;
 }
 
 .wc-conv-preview {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #6b7280;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1110,9 +1135,9 @@ textarea::placeholder {
 .wc-conv-flags {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 0.25rem;
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 .badge.muted {
@@ -1124,9 +1149,9 @@ textarea::placeholder {
 }
 
 .wc-dept-title {
-  padding: 6px 12px;
+  padding: 0.375rem 0.75rem;
   background: #f9fafb;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #4b5563;
   display: flex;
@@ -1137,8 +1162,8 @@ textarea::placeholder {
 .wc-contact-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
+  gap: 0.625rem;
+  padding: 0.5625rem 0.75rem;
   cursor: pointer;
 }
 
@@ -1151,9 +1176,9 @@ textarea::placeholder {
 }
 
 .wc-contact-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 0.5rem;
   background: #dbeafe;
   color: #1d4ed8;
   font-weight: 700;
@@ -1168,13 +1193,13 @@ textarea::placeholder {
 }
 
 .wc-contact-name {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: #111827;
 }
 
 .wc-contact-id {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #6b7280;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1190,75 +1215,69 @@ textarea::placeholder {
 }
 
 .wc-profile-card {
-  width: 360px;
+  width: 22.5rem;
   background: #fff;
-  border-radius: 12px;
-  padding: 28px;
+  border-radius: 0.75rem;
+  padding: 1.75rem;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
   text-align: center;
 }
 
 .wc-profile-avatar {
-  width: 64px;
-  height: 64px;
-  border-radius: 14px;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 0.875rem;
   background: #2563eb;
   color: #fff;
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto 14px;
+  margin: 0 auto 0.875rem;
 }
 
 .wc-profile-id {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #6b7280;
-  margin-top: 4px;
+  margin-top: 0.25rem;
 }
 
 .wc-profile-dept {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #374151;
-  margin-top: 12px;
-  padding: 8px;
+  margin-top: 0.75rem;
+  padding: 0.5rem;
   background: #f3f4f6;
-  border-radius: 6px;
+  border-radius: 0.375rem;
 }
 
 .wc-profile-actions {
-  margin-top: 18px;
-}
-
-.chat-pane {
-  flex: 1;
-  min-width: 0;
-  position: relative;
+  margin-top: 1.125rem;
 }
 
 .chat-pane.wc-drag-over::after {
   content: '松开鼠标即可加密发送文件';
   position: absolute;
-  inset: 12px;
+  inset: 0.75rem;
   background: rgba(37, 99, 235, 0.1);
   border: 2px dashed #2563eb;
-  border-radius: 12px;
+  border-radius: 0.75rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
   color: #1d4ed8;
   pointer-events: none;
 }
 
 .wc-head-tag {
-  margin-left: 8px;
-  font-size: 11px;
+  margin-left: 0.5rem;
+  font-size: 0.6875rem;
   font-weight: 500;
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 0.0625rem 0.375rem;
+  border-radius: 0.25rem;
   background: #dbeafe;
   color: #1d4ed8;
 }
@@ -1269,7 +1288,8 @@ textarea::placeholder {
 }
 
 .wc-drawer {
-  width: 280px;
+  position: relative;
+  width: 17.5rem;
   flex-shrink: 0;
   background: #fff;
   border-left: 1px solid #e5e7eb;
@@ -1279,76 +1299,76 @@ textarea::placeholder {
 }
 
 .wc-drawer-sec {
-  padding: 10px 14px;
+  padding: 0.625rem 0.875rem;
   border-bottom: 1px solid #f3f4f6;
 }
 
 .wc-drawer-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #6b7280;
-  margin-bottom: 4px;
+  margin-bottom: 0.25rem;
 }
 
 .wc-drawer-val {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   color: #111827;
 }
 
 .wc-drawer-sub {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #9ca3af;
   word-break: break-all;
-  margin-top: 2px;
+  margin-top: 0.125rem;
 }
 
 .wc-drawer-toggles {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .wc-toggle-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 13px;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
 
 .wc-invite-picker {
   display: flex;
-  gap: 6px;
+  gap: 0.375rem;
   align-items: flex-start;
 }
 
 .wc-drawer-members {
   flex: 1;
   overflow-y: auto;
-  padding: 0 14px 12px;
+  padding: 0 0.875rem 0.75rem;
 }
 
 .wc-drawer-member-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 7px 0;
+  padding: 0.4375rem 0;
   border-bottom: 1px solid #f3f4f6;
 }
 
 .wc-member-name {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 
 .wc-member-sub {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #6b7280;
 }
 
 .wc-settings-modal {
-  width: 640px;
+  width: 40rem;
   max-width: 92vw;
 }
 
@@ -1356,46 +1376,46 @@ textarea::placeholder {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: 0.75rem;
 }
 
 .wc-settings-section {
   background: #f9fafb;
   border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  padding: 10px 12px;
-  margin-bottom: 12px;
+  border-radius: 0.375rem;
+  padding: 0.625rem 0.75rem;
+  margin-bottom: 0.75rem;
 }
 
 .wc-settings-kv {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
-  padding: 3px 0;
+  font-size: 0.75rem;
+  padding: 0.1875rem 0;
   color: #374151;
 }
 
 .wc-settings-logs {
-  height: 220px;
+  height: 13.75rem;
   background: #111827;
   color: #e5e7eb;
-  border-radius: 0 0 6px 6px;
+  border-radius: 0 0 0.375rem 0.375rem;
 }
 
 .wc-group-modal {
-  width: 460px;
+  width: 28.75rem;
   max-width: 92vw;
 }
 
 /* ==================== VirtualSelect ==================== */
 .vms-taginput {
-  max-height: 96px;
+  max-height: 6rem;
   overflow-y: auto;
   align-items: flex-start;
 }
 
 .vms-popover-content {
-  padding: 1px;
+  padding: 0.0625rem;
   background: #fff;
   border-radius: inherit;
 }
@@ -1403,10 +1423,10 @@ textarea::placeholder {
 .vms-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  font-size: 13px;
-  border-radius: 4px;
+  gap: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.8125rem;
+  border-radius: 0.25rem;
 }
 
 .vms-row:hover {
@@ -1418,15 +1438,16 @@ textarea::placeholder {
 }
 
 .wc-search-results {
-  max-height: 360px;
+  max-height: 22.5rem;
   overflow-y: auto;
   border: 1px solid #e5e7eb;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   background: #fafafa;
+  padding: 0.75rem;
 }
 
 .wc-search-item {
-  padding: 10px 12px;
+  padding: 0.625rem 0.75rem;
   border-bottom: 1px solid #e5e7eb;
   cursor: pointer;
   background: #fff;
@@ -1440,22 +1461,22 @@ textarea::placeholder {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
+  margin-bottom: 0.25rem;
 }
 
 .wc-search-sender {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #374151;
 }
 
 .wc-search-time {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #9ca3af;
 }
 
 .wc-search-body {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #111827;
   white-space: pre-wrap;
   word-break: break-word;
@@ -1474,27 +1495,27 @@ textarea::placeholder {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 10px;
+  border-radius: 0.625rem;
 }
 
 .wc-profile-header-edit {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 12px;
+  gap: 1rem;
+  padding: 0.75rem;
   background: #f9fafb;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  margin-bottom: 14px;
+  border-radius: 0.5rem;
+  margin-bottom: 0.875rem;
 }
 
 .wc-profile-avatar-lg {
-  width: 64px;
-  height: 64px;
-  border-radius: 12px;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 0.75rem;
   background: #2563eb;
   color: #fff;
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -1512,7 +1533,7 @@ textarea::placeholder {
 .wc-msg-row {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 0.625rem;
   width: 100%;
 }
 
@@ -1521,11 +1542,13 @@ textarea::placeholder {
 }
 
 .wc-msg-avatar {
-  border-radius: 8px;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
   background: #2563eb;
   color: #fff;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 0.875rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1560,12 +1583,12 @@ textarea::placeholder {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0.75rem;
   width: 100%;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #6b7280;
-  margin-bottom: 4px;
-  padding: 0 2px;
+  margin-bottom: 0.25rem;
+  padding: 0 0.125rem;
 }
 
 .wc-msg-col.mine .wc-msg-author {
@@ -1573,7 +1596,7 @@ textarea::placeholder {
 }
 
 .wc-msg-time {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #9ca3af;
 }
 
@@ -1597,11 +1620,11 @@ textarea::placeholder {
   z-index: 20;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px 6px;
+  gap: 0.1875rem;
+  padding: 0.1875rem 0.375rem;
   background: #fff;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   opacity: 0;
   visibility: hidden;
@@ -1615,8 +1638,8 @@ textarea::placeholder {
   position: absolute;
   left: 0;
   right: 0;
-  top: -8px;
-  height: 8px;
+  top: -0.5rem;
+  height: 0.5rem;
 }
 
 .wc-hover-toolbar.mine {}
@@ -1635,14 +1658,14 @@ textarea::placeholder {
 
 .wc-prof-banner {
   position: relative;
-  height: 70px;
+  height: 4.375rem;
   background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 55%, #38bdf8 100%);
 }
 
 .wc-prof-close {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 0.625rem;
+  right: 0.625rem;
   color: rgba(255, 255, 255, 0.85) !important;
 }
 
@@ -1654,22 +1677,22 @@ textarea::placeholder {
 .wc-prof-hero {
   display: flex;
   align-items: flex-end;
-  gap: 14px;
-  padding: 0 22px;
-  margin-top: -26px;
+  gap: 0.875rem;
+  padding: 0 1.375rem;
+  margin-top: -1.625rem;
   position: relative;
   z-index: 2;
 }
 
 .wc-prof-avatar-wrap {
   position: relative;
-  width: 76px;
-  height: 76px;
-  border-radius: 16px;
-  border: 3px solid #fff;
+  width: 4.75rem;
+  height: 4.75rem;
+  border-radius: 1rem;
+  border: 0.1875rem solid #fff;
   background: #2563eb;
   color: #fff;
-  font-size: 30px;
+  font-size: 1.875rem;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -1684,15 +1707,15 @@ textarea::placeholder {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 13px;
+  border-radius: 0.8125rem;
 }
 
 .wc-prof-avatar-cam {
   position: absolute;
-  right: -4px;
-  bottom: -4px;
-  width: 24px;
-  height: 24px;
+  right: -0.25rem;
+  bottom: -0.25rem;
+  width: 1.5rem;
+  height: 1.5rem;
   border-radius: 50%;
   background: #ffffff;
   color: #1f2937;
@@ -1709,7 +1732,7 @@ textarea::placeholder {
 }
 
 .wc-prof-identity {
-  padding-bottom: 4px;
+  padding-bottom: 0.25rem;
   min-width: 0;
   flex: 1;
 }
@@ -1717,11 +1740,11 @@ textarea::placeholder {
 .wc-prof-name-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .wc-prof-name {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 700;
   color: #0f172a;
   overflow: hidden;
@@ -1730,45 +1753,45 @@ textarea::placeholder {
 }
 
 .wc-prof-online-tag {
-  font-size: 11px !important;
+  font-size: 0.6875rem !important;
   flex-shrink: 0;
 }
 
 .wc-prof-uid {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
-  margin-top: 2px;
+  margin-top: 0.125rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .wc-prof-seg-wrap {
-  padding: 16px 22px 0;
+  padding: 1rem 1.375rem 0;
 }
 
 .wc-prof-seg {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 4px;
+  gap: 0.25rem;
+  padding: 0.25rem;
   background: #f1f5f9;
-  border-radius: 10px;
+  border-radius: 0.625rem;
 }
 
 .wc-prof-seg-btn {
   border: none;
   background: transparent;
-  padding: 7px 10px;
-  border-radius: 7px;
-  font-size: 13px;
+  padding: 0.4375rem 0.625rem;
+  border-radius: 0.4375rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: #64748b;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 0.375rem;
   white-space: nowrap;
   transition: all 0.15s ease;
   user-select: none;
@@ -1782,7 +1805,7 @@ textarea::placeholder {
 }
 
 .wc-prof-body {
-  padding: 16px 22px 22px;
+  padding: 1rem 1.375rem 1.375rem;
   max-height: 62vh;
   overflow-y: auto;
 }
@@ -1792,7 +1815,7 @@ textarea::placeholder {
   flex-direction: column;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 0.625rem;
   overflow: hidden;
 }
 
@@ -1800,10 +1823,10 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 11px 14px;
+  gap: 0.75rem;
+  padding: 0.6875rem 0.875rem;
   border-bottom: 1px solid #e2e8f0;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .wc-prof-row:last-child {
@@ -1814,7 +1837,7 @@ textarea::placeholder {
   color: #64748b;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
   flex-shrink: 0;
 }
 
@@ -1823,7 +1846,7 @@ textarea::placeholder {
   font-weight: 500;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1831,45 +1854,44 @@ textarea::placeholder {
 
 .wc-prof-row-val.mono {
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .wc-prof-inline-edit {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 0.25rem;
 }
 
 /* ==================== Profile · Server Key Backup ==================== */
 .wc-prof-security {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0.75rem;
 }
 
-.wc-prof-backup {
-}
+.wc-prof-backup {}
 
 .wc-prof-backup-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 0.5rem;
+  margin-bottom: 0.625rem;
 }
 
 .wc-prof-backup-title {
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 14px;
+  gap: 0.4375rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: #0f172a;
 }
 
 .wc-prof-backup-desc {
-  margin: 0 0 10px;
-  font-size: 12px;
+  margin: 0 0 0.625rem;
+  font-size: 0.75rem;
   line-height: 1.65;
   color: #475569;
 }
@@ -1877,36 +1899,36 @@ textarea::placeholder {
 .wc-prof-backup-points {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: 0.375rem;
+  margin-bottom: 0.625rem;
 }
 
 .wc-prof-backup-point {
   display: flex;
   align-items: flex-start;
-  gap: 7px;
-  font-size: 12px;
+  gap: 0.4375rem;
+  font-size: 0.75rem;
   line-height: 1.55;
   color: #334155;
 }
 
 .wc-prof-backup-point .bp6-icon {
   flex-shrink: 0;
-  margin-top: 2px;
+  margin-top: 0.125rem;
 }
 
 .wc-prof-backup-status.bp6-callout {
-  margin-bottom: 12px;
-  font-size: 12px;
+  margin-bottom: 0.75rem;
+  font-size: 0.75rem;
   line-height: 1.55;
-  padding-top: 8px;
-  padding-bottom: 8px;
-  padding-right: 12px;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  padding-right: 0.75rem;
 }
 
 .wc-prof-backup-actions {
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .wc-prof-backup-actions .bp6-button {
@@ -1914,36 +1936,40 @@ textarea::placeholder {
 }
 
 .wc-prof-backup-footnote {
-  margin-top: 8px;
-  font-size: 11px;
+  margin-top: 0.5rem;
+  font-size: 0.6875rem;
   line-height: 1.5;
   color: #64748b;
 }
 
 /* ==================== Multi-line Composer & Audio ==================== */
 .wc-composer-box {
+  position: relative;
+  flex-shrink: 0;
   background: var(--bp-palette-light-gray-5);
   border-top: 1px solid #e5e7eb;
-  padding: 6px 14px 10px;
+  padding: 0.375rem 0.875rem 0.625rem;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .wc-composer-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .wc-composer-textarea {
+  flex: 1;
+  min-height: 0;
   resize: none !important;
   box-shadow: none !important;
   border: 1px solid #e5e7eb !important;
-  border-radius: 6px !important;
-  padding: 8px 10px !important;
-  font-size: 13px !important;
+  border-radius: 0.375rem !important;
+  padding: 0.5rem 0.625rem !important;
+  font-size: 0.8125rem !important;
   line-height: 1.5 !important;
 }
 
@@ -1958,86 +1984,33 @@ textarea::placeholder {
 }
 
 .wc-composer-hint {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #9ca3af;
 }
 
 .media-audio-wrap {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0.25rem;
 }
 
 .media-audio-player {
-  height: 36px;
-  max-width: 280px;
-}
-
-/* ==================== Multi-line Composer & Audio ==================== */
-.wc-composer-box {
-  background: var(--bp-palette-light-gray-5);
-  border-top: 1px solid #e5e7eb;
-  padding: 6px 14px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.wc-composer-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.wc-composer-textarea {
-  resize: none !important;
-  box-shadow: none !important;
-  border: 1px solid #e5e7eb !important;
-  border-radius: 6px !important;
-  padding: 8px 10px !important;
-  font-size: 13px !important;
-  line-height: 1.5 !important;
-}
-
-.wc-composer-textarea:focus {
-  border-color: #2563eb !important;
-}
-
-.wc-composer-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.wc-composer-hint {
-  font-size: 11px;
-  color: #9ca3af;
-}
-
-.media-audio-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.media-audio-player {
-  height: 36px;
-  max-width: 280px;
+  height: 2.25rem;
+  max-width: 17.5rem;
 }
 
 /* ==================== Emoji Picker ==================== */
 .wc-emoji-picker {
-  width: 328px;
+  width: 20.5rem;
   display: flex;
   flex-direction: column;
   background: #fff;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   overflow: hidden;
 }
 
 .wc-emoji-picker-search {
-  padding: 8px 8px 6px;
+  padding: 0.5rem 0.5rem 0.375rem;
   border-bottom: 1px solid #e2e8f0;
 }
 
@@ -2045,10 +2018,10 @@ textarea::placeholder {
   border: none;
   background: transparent;
   color: #94a3b8;
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1;
   cursor: pointer;
-  padding: 0 6px;
+  padding: 0 0.375rem;
 }
 
 .wc-emoji-clear:hover {
@@ -2057,7 +2030,7 @@ textarea::placeholder {
 
 .wc-emoji-grid {
   width: 100%;
-  height: 252px;
+  height: 15.75rem;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -2065,19 +2038,19 @@ textarea::placeholder {
 .wc-emoji-grid-list {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
-  gap: 2px;
-  padding: 6px 8px 10px 8px;
+  gap: 0.125rem;
+  padding: 0.375rem 0.5rem 0.625rem 0.5rem;
 }
 
 .wc-emoji-cell {
   width: 100%;
   border: none;
   background: transparent;
-  font-size: 20px;
+  font-size: 1.25rem;
   line-height: 1.45;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   cursor: pointer;
-  padding: 3px 0;
+  padding: 0.1875rem 0;
 }
 
 .wc-emoji-cell:hover {
@@ -2085,64 +2058,58 @@ textarea::placeholder {
 }
 
 .wc-emoji-picker-empty {
-  height: 252px;
+  height: 15.75rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 0.5rem;
   color: #94a3b8;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .wc-emoji-picker-foot {
   display: flex;
   justify-content: space-between;
-  padding: 6px 10px;
+  padding: 0.375rem 0.625rem;
   border-top: 1px solid #e2e8f0;
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #94a3b8;
   background: #f8fafc;
 }
 
 /* ==================== Facebook Messenger Bubble & Grouping ==================== */
-.msg-list {
-  background: #ffffff;
-  gap: 0;
-  padding: 16px 20px 24px;
-}
-
 .fb-time-divider {
   display: flex;
   justify-content: center;
-  margin: 14px 0 10px;
+  margin: 0.875rem 0 0.625rem;
 }
 
 .fb-time-divider span {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #65676b;
   background: #f0f2f5;
-  padding: 2px 10px;
-  border-radius: 999px;
+  padding: 0.125rem 0.625rem;
+  border-radius: 62.4375rem;
 }
 
 .wc-msg-row.fb-row {
   align-items: flex-start;
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .wc-msg-row.fb-row.fb-first,
 .wc-msg-row.fb-row.fb-single {
-  margin-top: 10px;
+  margin-top: 0.625rem;
 }
 
 .wc-msg-row.fb-row.fb-mid,
 .wc-msg-row.fb-row.fb-last {
-  margin-top: 2px;
+  margin-top: 0.125rem;
 }
 
 .fb-avatar-spacer {
-  width: 32px;
+  width: 2rem;
   flex-shrink: 0;
 }
 
@@ -2151,8 +2118,8 @@ textarea::placeholder {
   border: none;
   background: #f0f2f5;
   color: #050505;
-  padding: 9px 16px;
-  border-radius: 18px;
+  padding: 0.5625rem 1rem;
+  border-radius: 1.125rem;
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
   line-height: 1.45;
 }
@@ -2164,33 +2131,33 @@ textarea::placeholder {
 }
 
 .msg-bubble.fb-bubble.has-reactions {
-  margin-bottom: 12px;
+  margin-bottom: 0.75rem;
 }
 
 /* Grouping corner radii: others (left-aligned) */
 .msg-bubble.fb-bubble:not(.mine).fb-first {
-  border-radius: 18px 18px 18px 5px;
+  border-radius: 1.125rem 1.125rem 1.125rem 0.3125rem;
 }
 
 .msg-bubble.fb-bubble:not(.mine).fb-mid {
-  border-radius: 5px 18px 18px 5px;
+  border-radius: 0.3125rem 1.125rem 1.125rem 0.3125rem;
 }
 
 .msg-bubble.fb-bubble:not(.mine).fb-last {
-  border-radius: 5px 18px 18px 18px;
+  border-radius: 0.3125rem 1.125rem 1.125rem 1.125rem;
 }
 
 /* Grouping corner radii: mine (right-aligned) */
 .msg-bubble.fb-bubble.mine.fb-first {
-  border-radius: 18px 18px 5px 18px;
+  border-radius: 1.125rem 1.125rem 0.3125rem 1.125rem;
 }
 
 .msg-bubble.fb-bubble.mine.fb-mid {
-  border-radius: 18px 5px 5px 18px;
+  border-radius: 1.125rem 0.3125rem 0.3125rem 1.125rem;
 }
 
 .msg-bubble.fb-bubble.mine.fb-last {
-  border-radius: 18px 5px 18px 18px;
+  border-radius: 1.125rem 0.3125rem 1.125rem 1.125rem;
 }
 
 .msg-bubble.fb-bubble.mine .reply-quote {
@@ -2221,7 +2188,7 @@ textarea::placeholder {
 
 .fb-e2ee-dot {
   position: absolute;
-  right: 2px;
+  right: 0.125rem;
   top: 50%;
   transform: translateY(-50%);
   display: inline-flex;
@@ -2231,7 +2198,7 @@ textarea::placeholder {
 }
 
 .msg-bubble.fb-bubble.mine .fb-e2ee-dot {
-  left: 2px;
+  left: 0.125rem;
   right: auto;
   color: rgba(255, 255, 255, 0.85);
   opacity: 0.45;
@@ -2239,24 +2206,24 @@ textarea::placeholder {
 
 .msg-reactions.fb-reactions {
   position: absolute;
-  bottom: -11px;
-  right: 10px;
+  bottom: -0.6875rem;
+  right: 0.625rem;
   margin-top: 0;
-  gap: 3px;
+  gap: 0.1875rem;
 }
 
 .msg-bubble.fb-bubble:not(.mine) .msg-reactions.fb-reactions {
   right: auto;
-  left: 10px;
+  left: 0.625rem;
 }
 
 .msg-reactions.fb-reactions .reaction-pill {
   background: #ffffff;
   border: 1px solid #e4e6eb;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 12px;
+  padding: 0.0625rem 0.375rem;
+  border-radius: 62.4375rem;
+  font-size: 0.75rem;
 }
 
 /* ==================== Virtuoso Message List ==================== */
@@ -2268,7 +2235,7 @@ textarea::placeholder {
 }
 
 .wc-virtuoso-row-wrap {
-  padding: 0 20px;
+  padding: 0 1.25rem;
 }
 
 .wc-contacts-virtuoso-wrap {
@@ -2284,8 +2251,7 @@ textarea::placeholder {
 }
 
 /* ==================== Resizable Handles & Composer Flex ==================== */
-.wc-list-pane,
-.wc-drawer {
+.wc-list-pane {
   position: relative;
 }
 
@@ -2294,7 +2260,7 @@ textarea::placeholder {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 5px;
+  width: 0.3125rem;
   cursor: col-resize;
   z-index: 30;
   transition: background 0.15s ease;
@@ -2305,7 +2271,7 @@ textarea::placeholder {
   top: 0;
   left: 0;
   bottom: 0;
-  width: 5px;
+  width: 0.3125rem;
   cursor: col-resize;
   z-index: 30;
   transition: background 0.15s ease;
@@ -2316,17 +2282,12 @@ textarea::placeholder {
   background: rgba(37, 99, 235, 0.35);
 }
 
-.wc-composer-box {
-  position: relative;
-  flex-shrink: 0;
-}
-
 .wc-resize-handle-top {
   position: absolute;
-  top: -3px;
+  top: -0.1875rem;
   left: 0;
   right: 0;
-  height: 6px;
+  height: 0.375rem;
   cursor: row-resize;
   z-index: 30;
   transition: background 0.15s ease;
@@ -2336,11 +2297,6 @@ textarea::placeholder {
   background: rgba(37, 99, 235, 0.35);
 }
 
-.wc-composer-textarea {
-  flex: 1;
-  min-height: 0;
-}
-
 /* ==================== Mobile Responsive Single-Column Layout ==================== */
 .wc-mobile-back-btn,
 .wc-mobile-contact-back {
@@ -2348,6 +2304,7 @@ textarea::placeholder {
 }
 
 @media (max-width: 768px) {
+
   html,
   body,
   #root {
@@ -2361,19 +2318,19 @@ textarea::placeholder {
   .login-wrap {
     height: 100%;
     min-height: 100dvh;
-    padding: 12px;
+    padding: 0.75rem;
   }
 
   .login-card {
     width: 100%;
-    max-width: 420px;
-    padding: 20px;
+    max-width: 26.25rem;
+    padding: 1.25rem;
   }
 
   input,
   textarea,
   .bp6-input {
-    font-size: 16px !important;
+    font-size: 1rem !important;
   }
 
   .wc-resize-handle-right,
@@ -2394,10 +2351,10 @@ textarea::placeholder {
 
   .wc-rail {
     width: 100%;
-    height: calc(54px + env(safe-area-inset-bottom, 0px));
+    height: calc(3.375rem + env(safe-area-inset-bottom, 0));
     flex-direction: row;
     justify-content: space-around;
-    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+    padding: 0.25rem 0.375rem calc(0.25rem + env(safe-area-inset-bottom, 0));
     border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
 
@@ -2405,7 +2362,7 @@ textarea::placeholder {
   .wc-rail-bottom {
     flex-direction: row;
     justify-content: space-around;
-    gap: 2px;
+    gap: 0.125rem;
     width: auto;
   }
 
@@ -2414,17 +2371,17 @@ textarea::placeholder {
   }
 
   .wc-avatar {
-    width: 32px;
-    height: 32px;
-    font-size: 13px;
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.8125rem;
     margin-bottom: 0;
   }
 
   .wc-rail-btn {
     width: auto;
-    min-width: 40px;
-    min-height: 40px !important;
-    padding: 4px 6px !important;
+    min-width: 2.5rem;
+    min-height: 2.5rem !important;
+    padding: 0.25rem 0.375rem !important;
   }
 
   .wc-rail-label {
@@ -2481,12 +2438,12 @@ textarea::placeholder {
   .wc-contacts-layout.mobile-has-selection .wc-contact-detail {
     display: flex;
     width: 100%;
-    padding: 16px;
+    padding: 1rem;
   }
 
   .wc-profile-card {
     width: 100%;
-    max-width: 380px;
+    max-width: 23.75rem;
   }
 
   .wc-mobile-back-btn {
@@ -2497,36 +2454,36 @@ textarea::placeholder {
   .wc-mobile-contact-back {
     display: flex !important;
     justify-content: flex-start;
-    margin-bottom: 10px;
+    margin-bottom: 0.625rem;
   }
 
   .chat-head {
-    padding: 0 8px;
-    gap: 6px;
+    padding: 0 0.5rem;
+    gap: 0.375rem;
     max-width: 100%;
     overflow: hidden;
   }
 
-  .chat-head > div:first-child {
+  .chat-head>div:first-child {
     flex: 1;
     min-width: 0;
     overflow: hidden;
   }
 
-  .chat-head > div:last-child {
+  .chat-head>div:last-child {
     flex-shrink: 0;
-    gap: 2px !important;
+    gap: 0.125rem !important;
   }
 
-  .chat-head > div:last-child .bp6-button:not(:last-child) .bp6-button-text {
+  .chat-head>div:last-child .bp6-button:not(:last-child) .bp6-button-text {
     display: none;
   }
 
   .chat-title {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 14px;
+    gap: 0.375rem;
+    font-size: 0.875rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2537,7 +2494,7 @@ textarea::placeholder {
   }
 
   .wc-virtuoso-row-wrap {
-    padding: 0 10px;
+    padding: 0 0.625rem;
   }
 
   .wc-msg-col {
@@ -2553,12 +2510,16 @@ textarea::placeholder {
 
   .wc-composer-box {
     height: auto !important;
-    min-height: 120px;
-    padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    min-height: 7.5rem;
+    padding: 0.375rem 0.625rem calc(0.5rem + env(safe-area-inset-bottom, 0));
   }
 
-  .wc-composer-toolbar > div:first-child {
+  .wc-composer-toolbar>div:first-child {
     flex-wrap: wrap;
+  }
+
+  .wc-composer-footer {
+    justify-content: flex-end;
   }
 
   .wc-composer-hint {
@@ -2567,72 +2528,80 @@ textarea::placeholder {
 }
 
 /* ==================== Redesigned Login Page ==================== */
-.login-wrap {
-  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 45%, #f8fafc 100%);
-}
 .wc-login-card {
-  width: 400px;
-  max-width: calc(100vw - 24px);
-  padding: 32px 28px 24px;
-  border-radius: 16px;
+  width: 25rem;
+  max-width: calc(100vw - 1.5rem);
+  padding: 2rem 1.75rem 1.5rem;
+  border-radius: 1rem;
   box-shadow: 0 12px 36px rgba(15, 23, 42, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.8);
 }
+
 .wc-login-brand {
   text-align: center;
-  margin-bottom: 22px;
+  margin-bottom: 1.375rem;
 }
+
 .wc-login-logo {
-  width: 72px;
-  height: 72px;
+  width: 4.5rem;
+  height: 4.5rem;
   object-fit: contain;
-  margin-bottom: 10px;
+  margin-bottom: 0.625rem;
 }
+
 .wc-login-brand h2 {
-  font-size: 21px;
+  font-size: 1.3125rem;
   font-weight: 700;
   color: #0f172a;
-  margin-bottom: 4px;
+  margin-bottom: 0.25rem;
 }
+
 .wc-login-sub {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #64748b;
 }
+
 .wc-saved-accounts {
-  margin-bottom: 16px;
+  margin-bottom: 1rem;
 }
+
 .wc-saved-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
-  margin-bottom: 6px;
+  margin-bottom: 0.375rem;
   font-weight: 500;
 }
+
 .wc-login-options {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 0.5rem;
 }
+
 .wc-login-footer {
-  margin-top: 18px;
-  padding-top: 14px;
+  margin-top: 1.125rem;
+  padding-top: 0.875rem;
   border-top: 1px solid #f1f5f9;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #64748b;
 }
+
 .wc-login-footer span {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 0.3125rem;
 }
+
 .wc-login-admin-link {
   color: #2563eb;
   text-decoration: none;
   font-weight: 500;
 }
+
 .wc-login-admin-link:hover {
   text-decoration: underline;
 }

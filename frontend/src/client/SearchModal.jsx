@@ -95,7 +95,7 @@ export default function SearchModal({ userId, rooms, currentRoomId, onSelectResu
         </div>
 
         <div style={{ marginBottom: '8px', fontSize: '12px', color: '#6b7280', display: 'flex', justifyContent: 'space-between' }}>
-          <span>
+          <span style={{ display: 'none' }}>
             {isDesktop()
               ? '🛡 SQLite FTS5 本机离线索引（明文不出设备）'
               : '🔍 当前会话内存索引（桌面端支持 SQLite FTS5 持久化全文检索）'}
@@ -107,11 +107,12 @@ export default function SearchModal({ userId, rooms, currentRoomId, onSelectResu
           {!query.trim() ? (
             <NonIdealState
               icon="search-text"
+              iconSize={36}
               title="搜索本地聊天记录"
               description="所有 E2EE 消息仅在本地解密后建立索引，服务端无法读取"
             />
           ) : results.length === 0 && !searching ? (
-            <NonIdealState icon="zoom-out" title="未找到匹配消息" />
+            <NonIdealState icon="zoom-out" iconSize={36} title="未找到匹配消息" />
           ) : (
             results.map((item) => (
               <div

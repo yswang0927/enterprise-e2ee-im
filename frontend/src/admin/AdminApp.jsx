@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Alert,
   Alignment,
@@ -24,6 +24,7 @@ import {
   NavbarGroup,
   NavbarHeading,
   NonIdealState,
+  OverlayToaster,
   Position,
   Spinner,
   Switch,
@@ -100,30 +101,7 @@ function replaceAdminUrl(path) {
     if (window.location.pathname !== path) {
       window.history.replaceState(null, '', path);
     }
-  } catch (_) {}
-}
-
-// ==================== Floating Blueprint Callout Toasts ====================
-
-function ToastStack({ toasts, onDismiss }) {
-  if (!toasts.length) return null;
-  return (
-    <div className="admin-toast-stack">
-      {toasts.map((t) => (
-        <Callout
-          key={t.id}
-          intent={t.intent || Intent.PRIMARY}
-          icon={t.icon}
-          className="admin-toast-item"
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-            <div style={{ fontSize: '13px', lineHeight: 1.45 }}>{t.message}</div>
-            <Button variant="minimal" size="small" icon="cross" onClick={() => onDismiss(t.id)} />
-          </div>
-        </Callout>
-      ))}
-    </div>
-  );
+  } catch (_) { }
 }
 
 // ==================== Initial Admin Setup Page (/admin/setup) ====================
@@ -324,7 +302,7 @@ function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSucce
         onLoginSuccess(session, profile);
       } catch (meErr) {
         // Non-admin account: revoke the issued token immediately so no unused device lingers
-        adminApi.logout(loginRes.access_token).catch(() => {});
+        adminApi.logout(loginRes.access_token).catch(() => { });
         if (meErr.status === 403) {
           setError('该账号不具备管理员 (ADMIN) 权限，已拒绝登录并记录安全审计');
         } else {
@@ -1718,18 +1696,15 @@ export default function AdminApp() {
   const [session, setSession] = useState(null);
   const [adminMe, setAdminMe] = useState(null);
   const [activeTab, setActiveTab] = useState('users');
-  const [toasts, setToasts] = useState([]);
-
-  const dismissToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
+  const toasterRef = useRef(null);
 
   const notify = useCallback((message, intent = Intent.PRIMARY, icon = 'info-sign') => {
-    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    setToasts((prev) => [...prev.slice(-3), { id, message, intent, icon }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4500);
+    toasterRef.current?.show({
+      message,
+      intent,
+      icon,
+      timeout: 4500
+    });
   }, []);
 
   const initFlow = useCallback(async () => {
@@ -1792,13 +1767,14 @@ export default function AdminApp() {
     replaceAdminUrl('/admin');
     setStage('login');
     if (curToken) {
-      adminApi.logout(curToken).catch(() => {});
+      adminApi.logout(curToken).catch(() => { });
     }
     notify('已安全退出管理后台', Intent.PRIMARY, 'log-out');
   };
 
+  let content;
   if (stage === 'checking') {
-    return (
+    content = (
       <div className="admin-auth-shell">
         <Card elevation={Elevation.THREE} className="admin-auth-card" style={{ textAlign: 'center' }}>
           {bootError ? (
@@ -1819,94 +1795,90 @@ export default function AdminApp() {
         </Card>
       </div>
     );
-  }
-
-  if (stage === 'setup') {
-    return (
-      <>
-        <ToastStack toasts={toasts} onDismiss={dismissToast} />
-        <SetupPage
-          bootstrapInfo={bootstrapInfo}
-          onSetupComplete={(createdUsername) => {
-            setBootstrapInfo((prev) => ({ ...(prev || {}), initialized: true }));
-            setLoginPrefillUser(createdUsername);
-            setLoginBanner(`管理员账号 "${createdUsername}" 创建成功，请使用该账号登录管理后台。`);
-            replaceAdminUrl('/admin');
-            setStage('login');
-          }}
-        />
-      </>
+  } else if (stage === 'setup') {
+    content = (
+      <SetupPage
+        bootstrapInfo={bootstrapInfo}
+        onSetupComplete={(createdUsername) => {
+          setBootstrapInfo((prev) => ({ ...(prev || {}), initialized: true }));
+          setLoginPrefillUser(createdUsername);
+          setLoginBanner(`管理员账号 "${createdUsername}" 创建成功，请使用该账号登录管理后台。`);
+          replaceAdminUrl('/admin');
+          setStage('login');
+        }}
+      />
     );
-  }
+  } else if (stage === 'login') {
+    content = (
+      <LoginPage
+        bootstrapInfo={bootstrapInfo}
+        initialUsername={loginPrefillUser}
+        bannerMessage={loginBanner}
+        onLoginSuccess={(sess, profile) => {
+          setSession(sess);
+          setAdminMe(profile);
+          setLoginBanner('');
+          replaceAdminUrl('/admin');
+          setStage('console');
+          notify(`欢迎回来，${profile.display_name || profile.user_id}`, Intent.SUCCESS, 'tick-circle');
+        }}
+      />
+    );
+  } else {
+    content = (
+      <div className="admin-console">
 
-  if (stage === 'login') {
-    return (
-      <>
-        <ToastStack toasts={toasts} onDismiss={dismissToast} />
-        <LoginPage
-          bootstrapInfo={bootstrapInfo}
-          initialUsername={loginPrefillUser}
-          bannerMessage={loginBanner}
-          onLoginSuccess={(sess, profile) => {
-            setSession(sess);
-            setAdminMe(profile);
-            setLoginBanner('');
-            replaceAdminUrl('/admin');
-            setStage('console');
-            notify(`欢迎回来，${profile.display_name || profile.user_id}`, Intent.SUCCESS, 'tick-circle');
-          }}
-        />
-      </>
+        <Navbar fixedToTop style={{ zIndex: 4 }}>
+          <NavbarGroup align={Alignment.START}>
+            <NavbarHeading className="admin-navbar-brand">
+              <img src="/assets/logo.png" alt="Logo" className="admin-navbar-logo" />
+              <span>Enterprise IM 管理后台</span>
+            </NavbarHeading>
+            <NavbarDivider />
+            <Tabs
+              id="admin-nav-tabs"
+              selectedTabId={activeTab}
+              onChange={(tabId) => setActiveTab(String(tabId))}
+              large={false}
+            >
+              <Tab id="overview" title="系统概览" icon="dashboard" />
+              <Tab id="users" title="用户管理" icon="people" />
+              <Tab id="audit" title="审计日志" icon="history" />
+              <Tab id="rooms" title="房间视图" icon="chat" />
+            </Tabs>
+          </NavbarGroup>
+
+          <NavbarGroup align={Alignment.END} className="admin-navbar-user">
+            <Tag intent={Intent.PRIMARY} minimal icon="user">
+              {adminMe?.display_name || adminMe?.username} ({adminMe?.user_id})
+            </Tag>
+            <Button variant="minimal" size="small" icon="chat" text="IM 客户端" onClick={() => window.open('/', '_blank', 'noopener,noreferrer')} />
+            <Button variant="minimal" size="small" intent={Intent.DANGER} icon="log-out" text="退出" onClick={handleLogout} />
+          </NavbarGroup>
+        </Navbar>
+
+        <main className="admin-main">
+          {activeTab === 'overview' && (
+            <OverviewPanel token={session.accessToken} onAuthExpired={handleAuthExpired} notify={notify} />
+          )}
+          {activeTab === 'users' && (
+            <UsersPanel token={session.accessToken} adminMe={adminMe} onAuthExpired={handleAuthExpired} notify={notify} />
+          )}
+          {activeTab === 'audit' && (
+            <AuditLogsPanel token={session.accessToken} onAuthExpired={handleAuthExpired} notify={notify} />
+          )}
+          {activeTab === 'rooms' && (
+            <RoomsPanel token={session.accessToken} onAuthExpired={handleAuthExpired} notify={notify} />
+          )}
+        </main>
+      </div>
     );
   }
 
   return (
-    <div className="admin-console">
-      <ToastStack toasts={toasts} onDismiss={dismissToast} />
-
-      <Navbar fixedToTop style={{zIndex:100}}>
-        <NavbarGroup align={Alignment.START}>
-          <NavbarHeading className="admin-navbar-brand">
-            <img src="/assets/logo.png" alt="Logo" className="admin-navbar-logo" />
-            <span>Enterprise IM 管理后台</span>
-          </NavbarHeading>
-          <NavbarDivider />
-          <Tabs
-            id="admin-nav-tabs"
-            selectedTabId={activeTab}
-            onChange={(tabId) => setActiveTab(String(tabId))}
-            large={false}
-          >
-            <Tab id="overview" title="系统概览" icon="dashboard" />
-            <Tab id="users" title="用户管理" icon="people" />
-            <Tab id="audit" title="审计日志" icon="history" />
-            <Tab id="rooms" title="房间视图" icon="chat" />
-          </Tabs>
-        </NavbarGroup>
-
-        <NavbarGroup align={Alignment.END} className="admin-navbar-user">
-          <Tag intent={Intent.PRIMARY} minimal icon="user">
-            {adminMe?.display_name || adminMe?.username} ({adminMe?.user_id})
-          </Tag>
-          <Button variant="minimal" size="small" icon="chat" text="IM 客户端" onClick={() => window.open('/', '_blank')} />
-          <Button variant="minimal" size="small" intent={Intent.DANGER} icon="log-out" text="退出" onClick={handleLogout} />
-        </NavbarGroup>
-      </Navbar>
-
-      <main className="admin-main">
-        {activeTab === 'overview' && (
-          <OverviewPanel token={session.accessToken} onAuthExpired={handleAuthExpired} notify={notify} />
-        )}
-        {activeTab === 'users' && (
-          <UsersPanel token={session.accessToken} adminMe={adminMe} onAuthExpired={handleAuthExpired} notify={notify} />
-        )}
-        {activeTab === 'audit' && (
-          <AuditLogsPanel token={session.accessToken} onAuthExpired={handleAuthExpired} notify={notify} />
-        )}
-        {activeTab === 'rooms' && (
-          <RoomsPanel token={session.accessToken} onAuthExpired={handleAuthExpired} notify={notify} />
-        )}
-      </main>
-    </div>
+    <>
+      <OverlayToaster ref={toasterRef} position={Position.TOP_RIGHT} maxToasts={4} />
+      {content}
+    </>
   );
 }
