@@ -26,6 +26,14 @@ body {
   height: 14px;
 }
 
+/* 修复BP问题 */
+.bp6-alert-body .bp6-icon {
+  margin-right: calc(var(--bp-surface-spacing) * 2);
+}
+.bp6-alert-body > .bp6-icon {
+  margin-right: calc(var(--bp-surface-spacing) * 5);
+}
+
 .login-wrap {
   display: flex;
   align-items: center;

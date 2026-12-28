@@ -257,6 +257,7 @@ function createMainWindow() {
     minWidth: 900,
     minHeight: 620,
     title: 'Enterprise E2EE IM',
+    autoHideMenuBar: true,
     ...(hasAppIcon ? { icon: appIconPath } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -473,6 +474,7 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
     cleanupDecryptedTempDir();
+    Menu.setApplicationMenu(null);
 
     const allowedOrigin = DEV_SERVER_URL ? new URL(DEV_SERVER_URL).origin : APP_ORIGIN;
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
