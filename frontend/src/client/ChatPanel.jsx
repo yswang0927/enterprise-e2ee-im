@@ -2,14 +2,8 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Virtuoso } from 'react-virtuoso';
 import { Button, Callout, Icon, Intent, NonIdealState, Popover, Position, Tag, TextArea } from '@blueprintjs/core';
 import UserAvatar from './UserAvatar.jsx';
+import EmojiPicker from './EmojiPicker.jsx';
 import { useResizable } from './useResizable.js';
-
-const COMPOSER_EMOJIS = [
-  '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣',
-  '😊', '😍', '😘', '🥰', '😋', '😎', '🤔', '😮',
-  '😥', '😭', '😡', '👍', '👎', '👏', '🙏', '🤝',
-  '🎉', '❤️', '🔥', '✨', '💯', '✅', '❌', '🚀'
-];
 
 function formatFriendlyTime(ts) {
   if (!ts) return '';
@@ -415,8 +409,8 @@ export default function ChatPanel({
                 <div className="outbox-footer">
                   <span className="msg-tag warn">⏳ {item.reason}</span>
                   <div className="outbox-actions">
-                    <Button small text="重试" onClick={() => onFlushOutbox(currentRoom.roomId)} />
-                    <Button small intent={Intent.DANGER} text="取消" onClick={() => onRemoveOutboxItem(currentRoom.roomId, item.id)} />
+                    <Button size="small" text="重试" onClick={() => onFlushOutbox(currentRoom.roomId)} />
+                    <Button size="small" intent={Intent.DANGER} text="取消" onClick={() => onRemoveOutboxItem(currentRoom.roomId, item.id)} />
                   </div>
                 </div>
               </div>
@@ -558,8 +552,8 @@ export default function ChatPanel({
               {!isRedacted && (
                 <div className={`wc-hover-toolbar ${isMine ? 'mine' : ''}`}>
                   <Button
-                    small
-                    minimal
+                    size="small"
+                    variant="minimal"
                     icon="nest"
                     title="回复此消息"
                     onClick={() =>
@@ -573,8 +567,8 @@ export default function ChatPanel({
                   />
                   {isMine && !isMedia && !isDecryptionFailure && (
                     <Button
-                      small
-                      minimal
+                      size="small"
+                      variant="minimal"
                       icon="edit"
                       title="编辑消息"
                       onClick={() => onStartEdit(evId, displayBody)}
@@ -582,8 +576,8 @@ export default function ChatPanel({
                   )}
                   {isMine && (
                     <Button
-                      small
-                      minimal
+                      size="small"
+                      variant="minimal"
                       icon="undo"
                       intent={Intent.DANGER}
                       title="撤回消息"
@@ -639,8 +633,8 @@ export default function ChatPanel({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           {onBackToList && (
             <Button
-              small
-              minimal
+              size="small"
+              variant="minimal"
               icon="chevron-left"
               className="wc-mobile-back-btn"
               onClick={onBackToList}
@@ -667,23 +661,23 @@ export default function ChatPanel({
         </div>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           <Button
-            small
-            minimal
+            size="small"
+            variant="minimal"
             icon="pin"
             intent={isPinned ? Intent.PRIMARY : Intent.NONE}
             text={isPinned ? '取消置顶' : '置顶'}
             onClick={onTogglePin}
           />
           <Button
-            small
-            minimal
+            size="small"
+            variant="minimal"
             icon="notifications-snooze"
             intent={isMuted ? Intent.WARNING : Intent.NONE}
             text={isMuted ? '取消免打扰' : '免打扰'}
             onClick={onToggleMute}
           />
           <Button
-            small
+            size="small"
             icon="panel-stats"
             intent={drawerOpen ? Intent.PRIMARY : Intent.NONE}
             text="群详情"
@@ -729,7 +723,7 @@ export default function ChatPanel({
                 ? roomE2eeHint.text
                 : `${roomE2eeHint.text}；此时发送的消息将暂存在本机 Outbox，待对方首次登录激活后自动端到端加密发出。`}
             </span>
-            <Button small icon="refresh" title="刷新检测" onClick={() => onRefreshE2eeHint(currentRoom.roomId)} />
+            <Button size="small" icon="refresh" title="刷新检测" onClick={() => onRefreshE2eeHint(currentRoom.roomId)} />
           </div>
         </Callout>
       )}
@@ -739,7 +733,7 @@ export default function ChatPanel({
           <div className="reply-composer-info">
             <span className="reply-composer-label">✎ 正在编辑消息</span>
           </div>
-          <Button small minimal icon="cross" text="取消编辑" onClick={onCancelEdit} />
+          <Button size="small" variant="minimal" icon="cross" text="取消编辑" onClick={onCancelEdit} />
         </div>
       )}
 
@@ -749,7 +743,7 @@ export default function ChatPanel({
             <span className="reply-composer-label">↩ 回复 {replyingTo.sender}：</span>
             <span className="reply-composer-preview">{replyingTo.preview}</span>
           </div>
-          <Button small minimal icon="cross" onClick={() => onSetReplyingTo(null)} />
+          <Button size="small" variant="minimal" icon="cross" onClick={() => onSetReplyingTo(null)} />
         </div>
       )}
 
@@ -785,27 +779,14 @@ export default function ChatPanel({
               isOpen={emojiOpen}
               onInteraction={(next) => setEmojiOpen(next)}
               position={Position.TOP_LEFT}
-              content={
-                <div className="wc-emoji-popover">
-                  {COMPOSER_EMOJIS.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      className="wc-emoji-cell"
-                      onClick={() => insertEmoji(em)}
-                    >
-                      {em}
-                    </button>
-                  ))}
-                </div>
-              }
+              content={<EmojiPicker onSelect={insertEmoji} />}
             >
-              <Button small minimal icon="emoji" text="表情" title="插入 Emoji 表情" />
+              <Button size="small" variant="minimal" icon="emoji" text="表情" title="插入 Emoji 表情" />
             </Popover>
 
             <Button
-              small
-              minimal
+              size="small"
+              variant="minimal"
               icon="media"
               text="图片"
               disabled={uploading}
@@ -813,8 +794,8 @@ export default function ChatPanel({
               title="插入图片"
             />
             <Button
-              small
-              minimal
+              size="small"
+              variant="minimal"
               icon="paperclip"
               text="文件"
               disabled={uploading}
@@ -822,8 +803,8 @@ export default function ChatPanel({
               title="插入文件"
             />
             <Button
-              small
-              minimal
+              size="small"
+              variant="minimal"
               icon={recording ? 'stop' : 'microphone'}
               intent={recording ? Intent.DANGER : Intent.NONE}
               text={recording ? `录音中 ${Math.floor(recordSeconds / 60)}:${String(recordSeconds % 60).padStart(2, '0')}` : '语音'}
@@ -833,8 +814,8 @@ export default function ChatPanel({
             />
             {recording && (
               <>
-                <Button small intent={Intent.PRIMARY} text="发送语音" onClick={() => stopVoiceRecording(false)} />
-                <Button small minimal intent={Intent.DANGER} text="取消" onClick={() => stopVoiceRecording(true)} />
+                <Button size="small" intent={Intent.PRIMARY} text="发送语音" onClick={() => stopVoiceRecording(false)} />
+                <Button size="small" variant="minimal" intent={Intent.DANGER} text="取消" onClick={() => stopVoiceRecording(true)} />
               </>
             )}
           </div>
@@ -842,8 +823,11 @@ export default function ChatPanel({
         </div>
 
         {voiceError && (
-          <Callout intent={Intent.WARNING} icon="warning-sign" style={{ marginBottom: '6px' }}>
-            {voiceError}
+          <Callout intent={Intent.WARNING} icon="warning-sign" compact={true} style={{ marginBottom: '6px' }}>
+            <div className="space-between">
+              <div className="flex-1">{voiceError}</div>
+              <Button size="small" variant="minimal" icon="cross" intent={Intent.WARNING} onClick={() => setVoiceError('')} />
+            </div>
           </Callout>
         )}
 

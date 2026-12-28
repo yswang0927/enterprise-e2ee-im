@@ -17,7 +17,7 @@ export default function SettingsModal({
       <DialogBody>
         <div>
           <span>实时协议与 E2EE 日志</span>
-          <Button small minimal text="清空" onClick={onClearLogs} />
+          <Button size="small" variant="minimal" text="清空" onClick={onClearLogs} />
         </div>
         <div className="log-scroll wc-settings-logs">
           {logs.map((l) => (

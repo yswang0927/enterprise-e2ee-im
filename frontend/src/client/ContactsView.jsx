@@ -62,7 +62,7 @@ export default function ContactsView({
             onChange={(e) => setSearch(e.target.value)}
             fill
             rightElement={
-              search ? <Button minimal icon="cross" onClick={() => setSearch('')} /> : undefined
+              search ? <Button variant="minimal" icon="cross" onClick={() => setSearch('')} /> : undefined
             }
           />
           <Button
@@ -122,8 +122,8 @@ export default function ContactsView({
           <Card elevation={Elevation.TWO} className="wc-profile-card">
             <div className="wc-mobile-contact-back">
               <Button
-                small
-                minimal
+                size="small"
+                variant="minimal"
                 icon="chevron-left"
                 text="返回通讯录"
                 onClick={() => setSelectedUser(null)}
@@ -149,7 +149,7 @@ export default function ContactsView({
             <div className="wc-profile-actions">
               <Button
                 fill
-                large
+                size="large"
                 intent={Intent.PRIMARY}
                 icon="chat"
                 text="发消息（端到端加密单聊）"

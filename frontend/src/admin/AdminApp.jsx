@@ -118,7 +118,7 @@ function ToastStack({ toasts, onDismiss }) {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
             <div style={{ fontSize: '13px', lineHeight: 1.45 }}>{t.message}</div>
-            <Button minimal small icon="cross" onClick={() => onDismiss(t.id)} />
+            <Button variant="minimal" size="small" icon="cross" onClick={() => onDismiss(t.id)} />
           </div>
         </Callout>
       ))}
@@ -272,7 +272,7 @@ function SetupPage({ bootstrapInfo, onSetupComplete }) {
             type="submit"
             intent={Intent.PRIMARY}
             fill
-            large
+            size="large"
             loading={submitting}
             icon="endorsed"
             text="创建管理员账号"
@@ -394,7 +394,7 @@ function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSucce
             type="submit"
             intent={Intent.PRIMARY}
             fill
-            large
+            size="large"
             loading={submitting}
             icon="log-in"
             text="登录管理后台"
@@ -824,7 +824,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
           rightElement={
             search ? (
               <Button
-                minimal
+                variant="minimal"
                 icon="cross"
                 onClick={() => {
                   setSearch('');
@@ -924,8 +924,8 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                       </td>
                       <td>
                         <Button
-                          minimal
-                          small
+                          variant="minimal"
+                          size="small"
                           icon="desktop"
                           text={`${u.device_count ?? 0} 台`}
                           onClick={() => openDevicesDrawer(u)}
@@ -934,9 +934,9 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                       <td className="admin-muted">{formatDateTime(u.created_at)}</td>
                       <td>
                         <ButtonGroup minimal>
-                          <Button small icon="edit" text="编辑" onClick={() => openEditDialog(u)} />
+                          <Button size="small" icon="edit" text="编辑" onClick={() => openEditDialog(u)} />
                           <Button
-                            small
+                            size="small"
                             icon="key"
                             text="重置密码"
                             onClick={() => {
@@ -945,14 +945,14 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                             }}
                           />
                           <Button
-                            small
+                            size="small"
                             icon="unlock"
                             intent={u.locked ? Intent.WARNING : Intent.NONE}
                             text="解锁"
                             onClick={() => handleUnlock(u.user_id)}
                           />
                           <Button
-                            small
+                            size="small"
                             disabled={isSelf}
                             icon={u.disabled ? 'tick-circle' : 'ban-circle'}
                             intent={u.disabled ? Intent.SUCCESS : Intent.DANGER}
@@ -988,8 +988,8 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
               ]}
             />
             <ButtonGroup>
-              <Button small icon="chevron-left" disabled={page <= 0} onClick={() => setPage((p) => p - 1)} />
-              <Button small icon="chevron-right" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)} />
+              <Button size="small" icon="chevron-left" disabled={page <= 0} onClick={() => setPage((p) => p - 1)} />
+              <Button size="small" icon="chevron-right" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)} />
             </ButtonGroup>
           </div>
         </div>
@@ -1237,8 +1237,8 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                         </div>
                       </div>
                       <Button
-                        small
-                        minimal
+                        size="small"
+                        variant="minimal"
                         intent={Intent.DANGER}
                         icon="trash"
                         text="踢出"
@@ -1459,8 +1459,8 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
                     </td>
                     <td>
                       <Button
-                        small
-                        minimal
+                        size="small"
+                        variant="minimal"
                         icon="eye-open"
                         text="查看"
                         onClick={(e) => {
@@ -1494,8 +1494,8 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
               ]}
             />
             <ButtonGroup>
-              <Button small icon="chevron-left" disabled={page <= 0} onClick={() => setPage((p) => p - 1)} />
-              <Button small icon="chevron-right" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)} />
+              <Button size="small" icon="chevron-left" disabled={page <= 0} onClick={() => setPage((p) => p - 1)} />
+              <Button size="small" icon="chevron-right" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)} />
             </ButtonGroup>
           </div>
         </div>
@@ -1550,8 +1550,8 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px' }}>
               <strong style={{ fontSize: '13px' }}>扩展详情 (detail_json)</strong>
               <Button
-                small
-                minimal
+                size="small"
+                variant="minimal"
                 icon="duplicate"
                 text="复制 JSON"
                 onClick={() => {
@@ -1701,8 +1701,8 @@ function RoomsPanel({ token, onAuthExpired, notify }) {
             共 <strong>{total}</strong> 个房间 · 第 {page + 1} / {totalPages} 页
           </span>
           <ButtonGroup>
-            <Button small icon="chevron-left" disabled={page <= 0} onClick={() => setPage((p) => p - 1)} />
-            <Button small icon="chevron-right" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)} />
+            <Button size="small" icon="chevron-left" disabled={page <= 0} onClick={() => setPage((p) => p - 1)} />
+            <Button size="small" icon="chevron-right" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)} />
           </ButtonGroup>
         </div>
       </Card>
@@ -1892,8 +1892,8 @@ export default function AdminApp() {
           <Tag intent={Intent.PRIMARY} minimal icon="user">
             {adminMe?.display_name || adminMe?.username} ({adminMe?.user_id})
           </Tag>
-          <Button minimal small icon="chat" text="IM 客户端" onClick={() => window.open('/', '_blank')} />
-          <Button minimal small intent={Intent.DANGER} icon="log-out" text="退出" onClick={handleLogout} />
+          <Button variant="minimal" size="small" icon="chat" text="IM 客户端" onClick={() => window.open('/', '_blank')} />
+          <Button variant="minimal" size="small" intent={Intent.DANGER} icon="log-out" text="退出" onClick={handleLogout} />
         </NavbarGroup>
       </Navbar>
 

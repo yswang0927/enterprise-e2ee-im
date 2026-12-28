@@ -37,7 +37,7 @@ export default function SidebarNav({
         </Tooltip>
 
         <Button
-          minimal
+          variant="minimal"
           className={`wc-rail-btn ${activeNav === 'messages' ? 'active' : ''}`}
           intent={activeNav === 'messages' ? Intent.PRIMARY : Intent.NONE}
           onClick={() => onSelectNav('messages')}
@@ -55,7 +55,7 @@ export default function SidebarNav({
         </Button>
 
         <Button
-          minimal
+          variant="minimal"
           className={`wc-rail-btn ${activeNav === 'contacts' ? 'active' : ''}`}
           intent={activeNav === 'contacts' ? Intent.PRIMARY : Intent.NONE}
           onClick={() => onSelectNav('contacts')}
@@ -68,7 +68,7 @@ export default function SidebarNav({
         </Button>
 
         <Button
-          minimal
+          variant="minimal"
           className="wc-rail-btn"
           onClick={onOpenSearch}
           title="搜索聊天记录 (Ctrl/Cmd + K)"
@@ -80,7 +80,7 @@ export default function SidebarNav({
         </Button>
 
         <Button
-          minimal
+          variant="minimal"
           className="wc-rail-btn"
           onClick={onOpenSettings}
           title="诊断日志"
@@ -95,7 +95,7 @@ export default function SidebarNav({
       <div className="wc-rail-bottom">
         {!me?.memoryMode && (
           <Button
-            minimal
+            variant="minimal"
             className="wc-rail-btn"
             onClick={onSwitchAccount}
             title="保留当前会话并切换账号"
@@ -107,7 +107,7 @@ export default function SidebarNav({
           </Button>
         )}
         <Button
-          minimal
+          variant="minimal"
           intent={Intent.DANGER}
           className="wc-rail-btn danger"
           onClick={onLogout}

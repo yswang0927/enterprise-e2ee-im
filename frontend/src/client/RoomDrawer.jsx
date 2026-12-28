@@ -112,7 +112,7 @@ export default function RoomDrawer({
       <div className="wc-resize-handle-left" onMouseDown={onResizeMouseDown} title="拖拽调整宽度" />
       <div className="sec-head">
         <span>会话详情</span>
-        <Button small minimal icon="cross" onClick={onClose} />
+        <Button size="small" variant="minimal" icon="cross" onClick={onClose} />
       </div>
 
       <div className="wc-drawer-sec">
@@ -202,8 +202,8 @@ export default function RoomDrawer({
               </div>
               {allowKickTarget && (
                 <Button
-                  small
-                  minimal
+                  size="small"
+                  variant="minimal"
                   intent={Intent.DANGER}
                   text="移出"
                   disabled={busyAction}
@@ -220,7 +220,7 @@ export default function RoomDrawer({
         <div className="wc-drawer-sec" style={{ borderTop: '1px solid #e5e7eb', borderBottom: 'none' }}>
           <Button
             fill
-            minimal
+            variant="minimal"
             intent={Intent.DANGER}
             icon="log-out"
             text="退出该会话"

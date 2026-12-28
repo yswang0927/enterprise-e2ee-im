@@ -7,9 +7,32 @@
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: #f3f4f6;
-  color: #1f2937;
+  color: #1C2127;
   height: 100vh;
   overflow: hidden;
+}
+
+.flex {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.space-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.flex-1 {
+  flex: 1;
+}
+.flex-start {
+  justify-content: flex-start;
+}
+.flex-end {
+  justify-content: flex-end;
+}
+.nowrap {
+  white-space: nowrap;
 }
 
 *:focus,
@@ -1945,28 +1968,6 @@ textarea::placeholder {
   color: #9ca3af;
 }
 
-.wc-emoji-popover {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 4px;
-  padding: 8px;
-  width: 280px;
-}
-
-.wc-emoji-cell {
-  border: none;
-  background: transparent;
-  font-size: 18px;
-  line-height: 1.4;
-  border-radius: 6px;
-  cursor: pointer;
-  padding: 4px;
-}
-
-.wc-emoji-cell:hover {
-  background: #f3f4f6;
-}
-
 .media-audio-wrap {
   display: flex;
   flex-direction: column;
@@ -2020,28 +2021,6 @@ textarea::placeholder {
   color: #9ca3af;
 }
 
-.wc-emoji-popover {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 4px;
-  padding: 8px;
-  width: 280px;
-}
-
-.wc-emoji-cell {
-  border: none;
-  background: transparent;
-  font-size: 18px;
-  line-height: 1.4;
-  border-radius: 6px;
-  cursor: pointer;
-  padding: 4px;
-}
-
-.wc-emoji-cell:hover {
-  background: #f3f4f6;
-}
-
 .media-audio-wrap {
   display: flex;
   flex-direction: column;
@@ -2051,6 +2030,85 @@ textarea::placeholder {
 .media-audio-player {
   height: 36px;
   max-width: 280px;
+}
+
+/* ==================== Emoji Picker ==================== */
+.wc-emoji-picker {
+  width: 328px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.wc-emoji-picker-search {
+  padding: 8px 8px 6px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.wc-emoji-clear {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 6px;
+}
+
+.wc-emoji-clear:hover {
+  color: #475569;
+}
+
+.wc-emoji-grid {
+  width: 100%;
+  height: 252px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.wc-emoji-grid-list {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  padding: 6px 8px 10px 8px;
+}
+
+.wc-emoji-cell {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1.45;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 3px 0;
+}
+
+.wc-emoji-cell:hover {
+  background: #f1f5f9;
+}
+
+.wc-emoji-picker-empty {
+  height: 252px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.wc-emoji-picker-foot {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 11px;
+  color: #94a3b8;
+  background: #f8fafc;
 }
 
 /* ==================== Facebook Messenger Bubble & Grouping ==================== */

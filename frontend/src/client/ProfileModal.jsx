@@ -247,7 +247,7 @@ export default function ProfileModal({
       {/* Top Banner */}
       <div className="wc-prof-banner">
         <Button
-          minimal
+          variant="minimal"
           icon="cross"
           className="wc-prof-close"
           onClick={onClose}
@@ -338,13 +338,13 @@ export default function ProfileModal({
                     placeholder="输入昵称"
                     autoFocus
                   />
-                  <Button small intent={Intent.PRIMARY} type="submit" loading={savingName} text="保存" />
-                  <Button small minimal text="取消" onClick={() => { setEditingName(false); setDisplayName(profile?.displayname || ''); }} />
+                  <Button size="small" intent={Intent.PRIMARY} type="submit" loading={savingName} text="保存" />
+                  <Button size="small" variant="minimal" text="取消" onClick={() => { setEditingName(false); setDisplayName(profile?.displayname || ''); }} />
                 </form>
               ) : (
                 <div className="wc-prof-row-val">
                   <span>{profile?.displayname || '未设置'}</span>
-                  <Button small minimal icon="edit" onClick={() => setEditingName(true)} title="修改昵称" />
+                  <Button size="small" variant="minimal" icon="edit" onClick={() => setEditingName(true)} title="修改昵称" />
                 </div>
               )}
             </div>
@@ -451,7 +451,7 @@ export default function ProfileModal({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   {!isDesktop() && (
                     <Button
-                      small
+                      size="small"
                       intent={perm === 'granted' ? Intent.SUCCESS : perm === 'denied' ? Intent.WARNING : Intent.PRIMARY}
                       text={
                         perm === 'granted'

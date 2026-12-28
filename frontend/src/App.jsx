@@ -2174,7 +2174,7 @@ export default function App() {
     }
   };
 
-  const QUICK_REACTIONS = ['👍', '❤️', '😂', '😍'];
+  const QUICK_REACTIONS = ['👍', '👌', '❤️', '😂', '😍'];
 
   const toggleReaction = async (targetEventId, emoji, myReactionEventId) => {
     if (!client || !currentRoomId || !targetEventId || !emoji) return;
@@ -2416,8 +2416,8 @@ export default function App() {
               style={{ marginBottom: 0, fontSize: '12px', color: '#64748b' }}
             />
             <Button
-              small
-              minimal
+              size="small"
+              variant="minimal"
               icon="cog"
               text="服务器"
               onClick={() => setShowServerConfig((v) => !v)}
@@ -2438,7 +2438,7 @@ export default function App() {
 
           <Button
             fill
-            large
+            size="large"
             type="submit"
             intent={Intent.PRIMARY}
             loading={loggingIn}
@@ -2792,7 +2792,7 @@ export default function App() {
               直接退出将永久丢失本机历史加密消息的解密密钥。
             </div>
             <Button
-              small
+              size="small"
               intent={Intent.PRIMARY}
               icon="shield"
               text="先去开启密钥备份"

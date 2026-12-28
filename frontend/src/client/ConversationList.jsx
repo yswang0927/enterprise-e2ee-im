@@ -88,7 +88,7 @@ export default function ConversationList({
           fill
           rightElement={
             search ? (
-              <Button minimal icon="cross" onClick={() => setSearch('')} />
+              <Button variant="minimal" icon="cross" onClick={() => setSearch('')} />
             ) : undefined
           }
         />
@@ -107,7 +107,7 @@ export default function ConversationList({
             <div key={r.roomId} className="wc-invite-row">
               <span className="wc-invite-name">{r.name || r.roomId}</span>
               <Button
-                small
+                size="small"
                 intent={Intent.PRIMARY}
                 text="加入"
                 onClick={() => onAcceptInvite(r.roomId)}

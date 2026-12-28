@@ -79,7 +79,7 @@ export default function SearchModal({ userId, rooms, currentRoomId, onSelectResu
               onChange={(e) => setQuery(e.target.value)}
               autoFocus
               rightElement={
-                query ? <Button minimal icon="cross" onClick={() => setQuery('')} /> : undefined
+                query ? <Button variant="minimal" icon="cross" onClick={() => setQuery('')} /> : undefined
               }
             />
           </div>
