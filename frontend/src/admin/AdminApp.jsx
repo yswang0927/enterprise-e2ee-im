@@ -130,7 +130,7 @@ function ToastStack({ toasts, onDismiss }) {
 
 function SetupPage({ bootstrapInfo, onSetupComplete }) {
   const serverName = bootstrapInfo?.server_name || 'im.local';
-  const minPwdLen = bootstrapInfo?.password_min_length || 8;
+  const minPwdLen = bootstrapInfo?.password_min_length || 6;
 
   const [username, setUsername] = useState('admin');
   const [displayName, setDisplayName] = useState('系统管理员');
@@ -564,7 +564,7 @@ function OverviewPanel({ token, onAuthExpired, notify }) {
 // ==================== Users Management Tab ====================
 
 function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
-  const minPwdLen = adminMe?.password_min_length || 8;
+  const minPwdLen = adminMe?.password_min_length || 6;
   const serverName = adminMe?.server_name || 'im.local';
 
   const [search, setSearch] = useState('');

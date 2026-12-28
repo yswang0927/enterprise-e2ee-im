@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
-import { Button, Callout, Divider, Intent, MenuItem, Switch, Tag } from '@blueprintjs/core';
-import { Select } from '@blueprintjs/select';
+import { Button, Callout, Divider, Intent, Switch, Tag } from '@blueprintjs/core';
 import { useResizable } from './useResizable.js';
+import VirtualSelect from './VirtualSelect.jsx';
+
+const getKey = (u) => u.user_id;
+const getLabel = (u) => u.display_name || u.user_id;
+const getGroup = (u) => (u.department && u.department.trim() ? u.department.trim() : '未分配部门');
+const getSearchText = (u) => u.user_id || '';
 
 export default function RoomDrawer({
   room,
@@ -16,7 +21,7 @@ export default function RoomDrawer({
   onLeaveRoom,
   onClose
 }) {
-  const [inviteTarget, setInviteTarget] = useState(null);
+  const [inviteTargets, setInviteTargets] = useState(() => new Set());
   const [busyAction, setBusyAction] = useState(false);
   const [actionError, setActionError] = useState('');
   const { size: drawerWidth, onMouseDown: onResizeMouseDown } = useResizable({
@@ -55,44 +60,18 @@ export default function RoomDrawer({
   const canInvite = myPl >= inviteRequired;
 
   const handleInvite = async () => {
-    if (!inviteTarget?.user_id) return;
+    const uid = Array.from(inviteTargets)[0];
+    if (!uid) return;
     setActionError('');
     setBusyAction(true);
     try {
-      await onInviteUser(inviteTarget.user_id);
-      setInviteTarget(null);
+      await onInviteUser(uid);
+      setInviteTargets(new Set());
     } catch (err) {
       setActionError(err?.message || '邀请成员失败');
     } finally {
       setBusyAction(false);
     }
-  };
-
-  const filterUser = (query, user) => {
-    const q = (query || '').trim().toLowerCase();
-    if (!q) return true;
-    return (
-      (user.display_name || '').toLowerCase().includes(q) ||
-      (user.user_id || '').toLowerCase().includes(q) ||
-      (user.department || '').toLowerCase().includes(q)
-    );
-  };
-
-  const renderUserItem = (user, { handleClick, handleFocus, modifiers }) => {
-    if (!modifiers.matchesPredicate) return null;
-    return (
-      <MenuItem
-        key={user.user_id}
-        active={modifiers.active}
-        disabled={modifiers.disabled}
-        selected={inviteTarget?.user_id === user.user_id}
-        text={user.display_name || user.user_id}
-        label={user.department || '未分配'}
-        onClick={handleClick}
-        onFocus={handleFocus}
-        roleStructure="listoption"
-      />
-    );
   };
 
   const handleKick = async (userId) => {
@@ -147,30 +126,42 @@ export default function RoomDrawer({
           <div className="wc-drawer-label">邀请新成员</div>
           <div className="wc-invite-picker">
             <div style={{ flex: 1, minWidth: 0 }}>
-              <Select
+              <VirtualSelect
+                multi={false}
                 items={invitableUsers}
-                itemPredicate={filterUser}
-                itemRenderer={renderUserItem}
-                onItemSelect={(u) => setInviteTarget(u)}
-                noResults={<MenuItem disabled text="无匹配同事" roleStructure="listoption" />}
-                inputProps={{ placeholder: '搜索姓名 / 部门...' }}
-                popoverProps={{ minimal: true, matchTargetWidth: true }}
-                fill
-              >
-                <Button
-                  fill
-                  alignText="left"
-                  icon="mugshot"
-                  endIcon="caret-down"
-                  text={inviteTarget ? (inviteTarget.display_name || inviteTarget.user_id) : '选择同事...'}
-                />
-              </Select>
+                getKey={getKey}
+                getLabel={getLabel}
+                getGroup={getGroup}
+                getSearchText={getSearchText}
+                selectedKeys={inviteTargets}
+                onChange={setInviteTargets}
+                placeholder="选择同事..."
+                emptyText="无可邀请同事"
+                leftIcon="user"
+                listHeight={300}
+                renderItem={(u, { selected, toggle }) => (
+                  <div className="vms-row">
+                    <Button
+                      size="small"
+                      variant="minimal"
+                      style={{ flex: 1, justifyContent: 'flex-start', fontWeight: selected ? 600 : 400 }}
+                      icon={selected ? 'tick' : 'circle'}
+                      intent={selected ? Intent.PRIMARY : Intent.NONE}
+                      text={getLabel(u)}
+                      onClick={toggle}
+                    />
+                    <Tag className="vms-row-meta" minimal style={{ cursor: 'pointer' }} onClick={toggle}>
+                      {getGroup(u)}
+                    </Tag>
+                  </div>
+                )}
+              />
             </div>
             <Button
               intent={Intent.PRIMARY}
               text="邀请"
               loading={busyAction}
-              disabled={!inviteTarget}
+              disabled={inviteTargets.size === 0}
               onClick={handleInvite}
             />
           </div>

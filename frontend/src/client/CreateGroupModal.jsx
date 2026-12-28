@@ -10,31 +10,17 @@ import {
   Intent,
   Tag
 } from '@blueprintjs/core';
+import VirtualSelect from './VirtualSelect.jsx';
+
+const getKey = (u) => u.user_id;
+const getLabel = (u) => u.display_name || u.user_id;
+const getGroup = (u) => (u.department && u.department.trim() ? u.department.trim() : '未分配部门');
+const getSearchText = (u) => u.user_id || '';
 
 export default function CreateGroupModal({ directory, onClose, onConfirm }) {
   const [groupName, setGroupName] = useState('');
   const [selectedIds, setSelectedIds] = useState(() => new Set());
-  const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
-
-  const toggleUser = (userId) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(userId)) next.delete(userId);
-      else next.add(userId);
-      return next;
-    });
-  };
-
-  const filtered = directory.filter((u) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      (u.display_name || '').toLowerCase().includes(q) ||
-      (u.user_id || '').toLowerCase().includes(q) ||
-      (u.department || '').toLowerCase().includes(q)
-    );
-  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -54,7 +40,7 @@ export default function CreateGroupModal({ directory, onClose, onConfirm }) {
       onClose={onClose}
       title="发起端到端加密群聊"
       icon="people"
-      style={{ width: '460px', maxWidth: '92vw' }}
+      style={{ width: '520px', maxWidth: '92vw' }}
     >
       <form onSubmit={handleSubmit}>
         <DialogBody>
@@ -70,26 +56,32 @@ export default function CreateGroupModal({ directory, onClose, onConfirm }) {
           </FormGroup>
 
           <FormGroup label={`选择群成员（已选 ${selectedIds.size} 人）`}>
-            <InputGroup
-              leftIcon="search"
-              placeholder="搜索姓名 / 部门..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ marginBottom: '8px' }}
-            />
-            <div className="wc-member-picker">
-              {filtered.map((u) => (
-                <div key={u.user_id} className="wc-picker-row" onClick={() => toggleUser(u.user_id)}>
+            <VirtualSelect
+              multi
+              items={directory}
+              getKey={getKey}
+              getLabel={getLabel}
+              getGroup={getGroup}
+              getSearchText={getSearchText}
+              selectedKeys={selectedIds}
+              onChange={setSelectedIds}
+              placeholder="搜索姓名 / 部门 / 账号..."
+              emptyText="暂无匹配联系人"
+              leftIcon="user"
+              renderItem={(u, { selected, toggle }) => (
+                <div className="vms-row">
                   <Checkbox
-                    checked={selectedIds.has(u.user_id)}
-                    onChange={() => {}}
+                    checked={selected}
+                    onChange={toggle}
                     style={{ marginBottom: 0, flex: 1 }}
-                    label={u.display_name || u.user_id}
+                    label={getLabel(u)}
                   />
-                  <Tag minimal>{u.department || '未分配'}</Tag>
+                  <Tag className="vms-row-meta" minimal style={{ cursor: 'pointer' }} onClick={toggle}>
+                    {getGroup(u)}
+                  </Tag>
                 </div>
-              ))}
-            </div>
+              )}
+            />
           </FormGroup>
         </DialogBody>
         <DialogFooter

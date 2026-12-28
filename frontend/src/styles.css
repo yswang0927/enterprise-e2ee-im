@@ -1130,6 +1130,7 @@ textarea::placeholder {
   font-weight: 600;
   color: #4b5563;
   display: flex;
+  align-items: center;
   justify-content: space-between;
 }
 
@@ -1319,14 +1320,7 @@ textarea::placeholder {
 .wc-invite-picker {
   display: flex;
   gap: 6px;
-}
-
-.wc-invite-picker select {
-  flex: 1;
-  padding: 4px 6px;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
-  font-size: 12px;
+  align-items: flex-start;
 }
 
 .wc-drawer-members {
@@ -1393,37 +1387,34 @@ textarea::placeholder {
   max-width: 92vw;
 }
 
-.wc-member-picker {
-  max-height: 220px;
+/* ==================== VirtualSelect ==================== */
+.vms-taginput {
+  max-height: 96px;
   overflow-y: auto;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  padding: 4px;
-  margin-bottom: 12px;
+  align-items: flex-start;
 }
 
-.wc-picker-row {
+.vms-popover-content {
+  padding: 1px;
+  background: #fff;
+  border-radius: inherit;
+}
+
+.vms-row {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
   font-size: 13px;
-  cursor: pointer;
   border-radius: 4px;
 }
 
-.wc-picker-row:hover {
+.vms-row:hover {
   background: #f3f4f6;
 }
 
-.wc-picker-name {
-  flex: 1;
-  font-weight: 500;
-}
-
-.wc-picker-dept {
-  font-size: 11px;
-  color: #6b7280;
+.vms-row-meta {
+  flex-shrink: 0;
 }
 
 .wc-search-results {
