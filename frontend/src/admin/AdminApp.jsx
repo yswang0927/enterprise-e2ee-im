@@ -182,9 +182,7 @@ function SetupPage({ bootstrapInfo, onSetupComplete }) {
     <div className="admin-auth-shell">
       <Card elevation={Elevation.THREE} className="admin-auth-card">
         <div className="admin-auth-header">
-          <div className="admin-auth-logo">
-            <Icon icon="shield" size={20} />
-          </div>
+          <img src="/assets/logo.png" alt="Logo" className="admin-auth-logo" />
           <div>
             <h1 className="admin-auth-title">初始化系统管理员</h1>
             <p className="admin-auth-subtitle">首次部署引导 · Homeserver: {serverName}</p>
@@ -348,9 +346,7 @@ function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSucce
     <div className="admin-auth-shell">
       <Card elevation={Elevation.THREE} className="admin-auth-card">
         <div className="admin-auth-header">
-          <div className="admin-auth-logo">
-            <Icon icon="shield" size={20} />
-          </div>
+          <img src="/assets/logo.png" alt="Logo" className="admin-auth-logo" />
           <div>
             <h1 className="admin-auth-title">Enterprise IM 管理后台</h1>
             <p className="admin-auth-subtitle">需要 ADMIN 角色权限 · Homeserver: {serverName}</p>
@@ -1871,7 +1867,7 @@ export default function AdminApp() {
       <Navbar fixedToTop={false}>
         <NavbarGroup align={Alignment.START}>
           <NavbarHeading className="admin-navbar-brand">
-            <Icon icon="shield" intent={Intent.PRIMARY} />
+            <img src="/assets/logo.png" alt="Logo" className="admin-navbar-logo" />
             <span>Enterprise IM 管理后台</span>
           </NavbarHeading>
           <NavbarDivider />

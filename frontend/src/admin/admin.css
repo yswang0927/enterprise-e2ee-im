@@ -46,12 +46,7 @@ html, body, #admin-root {
 .admin-auth-logo {
   width: 40px;
   height: 40px;
-  border-radius: 8px;
-  background: #2d72d2;
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  object-fit: contain;
   flex-shrink: 0;
 }
 
@@ -99,6 +94,13 @@ html, body, #admin-root {
   align-items: center;
   gap: 8px;
   font-weight: 600;
+}
+
+.admin-navbar-logo {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .admin-navbar-user {
