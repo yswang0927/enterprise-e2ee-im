@@ -39,8 +39,9 @@ html, body, #admin-root {
 .admin-auth-header {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 30px;
 }
 
 .admin-auth-logo {
