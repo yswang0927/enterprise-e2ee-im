@@ -62,7 +62,8 @@ jobs:
         shell: bash
         env:
           SERVER_URL: ${{ github.event.inputs.server_url }}
-        run: node -e "require('fs').writeFileSync('build-config.json', JSON.stringify({ homeserverUrl: process.env.SERVER_URL }, null, 2))"
+        run: |
+          node -e "require('fs').writeFileSync('build-config.json', JSON.stringify({ homeserverUrl: process.env.SERVER_URL }, null, 2))"
 
       - name: Package desktop installer
         working-directory: desktop
