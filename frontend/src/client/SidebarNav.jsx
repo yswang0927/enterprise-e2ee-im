@@ -83,11 +83,11 @@ export default function SidebarNav({
           minimal
           className="wc-rail-btn"
           onClick={onOpenSettings}
-          title="安全备份与日志"
+          title="诊断日志"
         >
           <div className="wc-rail-btn-inner">
-            <Icon icon="shield" size={18} />
-            <span className="wc-rail-label">安全</span>
+            <Icon icon="console" size={18} />
+            <span className="wc-rail-label">日志</span>
           </div>
         </Button>
       </div>

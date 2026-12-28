@@ -6,6 +6,11 @@
   outline: none !important;
 }
 
+input::placeholder,
+textarea::placeholder {
+  font-size: 0.85em;
+}
+
 html, body, #admin-root {
   margin: 0;
   padding: 0;

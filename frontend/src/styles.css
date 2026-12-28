@@ -17,8 +17,16 @@ body {
   outline: none;
 }
 
+input::placeholder,
+textarea::placeholder {
+  font-size: 0.85em;
+}
+
 .bp6-button-text {
   white-space: nowrap;
+}
+.bp6-button.bp6-small .bp6-button-text {
+  font-size: 13px;
 }
 
 .bp6-small .bp6-icon>svg {
@@ -1724,7 +1732,7 @@ body {
 
 .wc-prof-seg {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   padding: 4px;
   background: #f1f5f9;
@@ -1744,7 +1752,9 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  white-space: nowrap;
   transition: all 0.15s ease;
+  user-select: none;
 }
 
 .wc-prof-seg-btn.active {
@@ -1756,6 +1766,8 @@ body {
 
 .wc-prof-body {
   padding: 16px 22px 22px;
+  max-height: 62vh;
+  overflow-y: auto;
 }
 
 .wc-prof-info-list {
@@ -1809,6 +1821,86 @@ body {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+/* ==================== Profile · Server Key Backup ==================== */
+.wc-prof-security {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wc-prof-backup {
+}
+
+.wc-prof-backup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.wc-prof-backup-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.wc-prof-backup-desc {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: #475569;
+}
+
+.wc-prof-backup-points {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.wc-prof-backup-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #334155;
+}
+
+.wc-prof-backup-point .bp6-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.wc-prof-backup-status.bp6-callout {
+  margin-bottom: 12px;
+  font-size: 12px;
+  line-height: 1.55;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-right: 12px;
+}
+
+.wc-prof-backup-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.wc-prof-backup-actions .bp6-button {
+  flex: 1;
+}
+
+.wc-prof-backup-footnote {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #64748b;
 }
 
 /* ==================== Multi-line Composer & Audio ==================== */

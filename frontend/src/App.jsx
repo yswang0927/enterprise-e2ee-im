@@ -2606,22 +2606,7 @@ export default function App() {
 
       {settingsOpen && (
         <SettingsModal
-          me={me}
-          baseUrl={baseUrl}
-          syncState={syncState}
-          backupVersion={backupVersion}
-          backupBusy={backupBusy}
-          notificationsEnabled={notificationsEnabled}
           logs={logs}
-          onToggleNotifications={async (val) => {
-            const next = await persistNotificationsEnabled(val);
-            setNotificationsEnabled(next);
-          }}
-          onSetupKeyBackup={handleSetupKeyBackup}
-          onOpenRestoreKey={() => {
-            setSettingsOpen(false);
-            setModalMode('restore-key');
-          }}
           onClearLogs={() => setLogs([])}
           onClose={() => setSettingsOpen(false)}
         />
@@ -2633,6 +2618,19 @@ export default function App() {
           baseUrl={baseUrl}
           profile={myProfile}
           avatarObjectUrl={avatarObjectUrl}
+          syncState={syncState}
+          backupVersion={backupVersion}
+          backupBusy={backupBusy}
+          notificationsEnabled={notificationsEnabled}
+          onToggleNotifications={async (val) => {
+            const next = await persistNotificationsEnabled(val);
+            setNotificationsEnabled(next);
+          }}
+          onSetupKeyBackup={handleSetupKeyBackup}
+          onOpenRestoreKey={() => {
+            setProfileOpen(false);
+            setModalMode('restore-key');
+          }}
           onProfileUpdated={(next) => setMyProfile(next)}
           onLog={addLog}
           onClose={() => setProfileOpen(false)}
@@ -2873,7 +2871,7 @@ export default function App() {
         >
           <form onSubmit={handleRestoreKeyBackup}>
             <DialogBody>
-              <Callout intent={Intent.PRIMARY} icon="info-sign" style={{ marginBottom: '12px' }}>
+              <Callout compact={true} intent={Intent.PRIMARY} icon="info-sign" style={{ marginBottom: '12px' }}>
                 输入之前保存的 Recovery Key，从服务端拉取并解密备份的 Megolm 历史会话密钥。
               </Callout>
               <TextArea
