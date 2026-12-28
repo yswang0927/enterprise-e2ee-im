@@ -15,8 +15,8 @@ export default function SettingsModal({
       style={{ width: '660px', maxWidth: '94vw' }}
     >
       <DialogBody>
-        <div className="sec-head" style={{ borderRadius: '6px 6px 0 0' }}>
-          <span>matrix-js-sdk 实时协议与 E2EE 日志</span>
+        <div>
+          <span>实时协议与 E2EE 日志</span>
           <Button small minimal text="清空" onClick={onClearLogs} />
         </div>
         <div className="log-scroll wc-settings-logs">
@@ -28,9 +28,7 @@ export default function SettingsModal({
           ))}
         </div>
       </DialogBody>
-      <DialogFooter
-        actions={<Button text="关闭" onClick={onClose} />}
-      />
+      <DialogFooter actions={<Button text="关闭" onClick={onClose} />} />
     </Dialog>
   );
 }
