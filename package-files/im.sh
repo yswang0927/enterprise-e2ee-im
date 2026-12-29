@@ -190,7 +190,7 @@ start() {
   TAIL_PID=$!
 
   # 循环检测
-  sleep 5
+  sleep 10
   max_loop=20
   while [ $max_loop -gt 0 ]; do
     if check_process "$APP_PID_FILE"; then
