@@ -91,7 +91,10 @@
                 </configuration>
             </plugin>
 
-            <!-- maven构建前端node编译打包 -->
+            <!--
+                maven构建前端node编译打包。
+                保持在 prepare-package 阶段，避免 compile/test 阶段重复执行前端构建。
+            -->
             <plugin>
                 <groupId>com.github.eirslett</groupId>
                 <artifactId>frontend-maven-plugin</artifactId>
@@ -139,6 +142,34 @@
                         </goals>
                         <configuration>
                             <arguments>run build</arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                前端 npm run build 输出到 src/main/resources/static，晚于 process-resources，
+                因此需在 prepare-package 中（且必须排在 frontend-maven-plugin 之后）补一次复制，
+                将 Static 资源同步到 target/classes/static，才能被打进 Spring Boot jar。
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-frontend-static</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${basedir}/src/main/resources/static</directory>
+                                    <filtering>false</filtering>
+                                </resource>
+                            </resources>
                         </configuration>
                     </execution>
                 </executions>
