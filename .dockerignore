@@ -1,8 +1,14 @@
 target/
 frontend/node_modules/
 frontend/dist/
+frontend/node/
+desktop/
 data/
+logs/
+package-files/
+scripts/
 .git/
 .idea/
+.github/
 *.iml
 *.log
