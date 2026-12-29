@@ -41,8 +41,8 @@
     <logger name="org.thymeleaf" level="WARN" />
     <logger name="io.netty" level="WARN" />
 
-    <!-- dev环境 -->
-    <springProfile name="dev">
+    <!-- 非 prod 环境（含默认 default profile、未显式激活 profile 的情况）统一输出到 stdout -->
+    <springProfile name="!prod">
         <root level="INFO">
             <appender-ref ref="stdout" />
         </root>
