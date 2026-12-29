@@ -15,8 +15,13 @@ COPY pom.xml ./
 RUN mvn -B -q dependency:go-offline
 COPY src ./src
 COPY --from=frontend-build /app/src/main/resources/static ./src/main/resources/static
-# 复用 Stage 1 的前端产物，跳过 frontend-maven-plugin 的 node 安装与 npm 构建
-RUN mvn -B package -DskipTests -Dskip.installnodenpm -Dskip.npm
+# 复用 Stage 1 的前端产物，跳过 frontend-maven-plugin 的 node 安装与 npm 构建；
+# -Dmdep.skip 跳过 maven-dependency-plugin:copy-jdk（拉取本地自建的 openjdk:jdk-linux 依赖，
+#   Docker 镜像自带 JDK 无需该步骤）；-Dassembly.skipAssembly 跳过 maven-assembly-plugin:make-assembly
+#   （本地发行包才需要的 tar.gz 组装，Docker 只需 spring-boot repackage 出的 jar）
+RUN mvn -B package -DskipTests \
+  -Dskip.installnodenpm -Dskip.npm \
+  -Dmdep.skip=true -Dassembly.skipAssembly=true
 
 # Stage 3: Minimal hardened JDK runtime
 FROM eclipse-temurin:21-jdk-alpine
