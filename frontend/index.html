@@ -7,10 +7,40 @@
   <link rel="icon" type="image/png" href="/assets/logo.png" />
   <link rel="apple-touch-icon" href="/assets/icon.png" />
   <title>Enterprise E2EE IM</title>
+  <style>
+    .sunset-backdrop {
+      position: fixed;
+      left: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: -1;
+      overflow: hidden;
+      /*background: radial-gradient(ellipse 65% 60% at 92% 48%, rgba(255, 168, 76, 0.92) 0%, rgba(235, 128, 52, 0.55) 35%, rgba(160, 92, 68, 0.18) 65%, transparent 100%), radial-gradient(ellipse 50% 45% at 88% 36%, rgba(255, 224, 150, 0.85) 0%, rgba(255, 178, 92, 0.25) 50%, transparent 100%), radial-gradient(ellipse 75% 70% at 15% 20%, rgba(74, 108, 148, 0.85) 0%, rgba(44, 68, 98, 0.65) 45%, rgba(20, 32, 48, 0.9) 100%), linear-gradient(125deg, #2a425e 0%, #3a4f66 35%, #5c575c 62%, #b87e58 84%, #f2a95c 100%);*/
+      background: radial-gradient(ellipse 65% 60% at 8% 46%, rgba(255, 178, 86, 0.94) 0%, rgba(242, 138, 68, 0.56) 36%, rgba(168, 102, 78, 0.2) 65%, transparent 100%), radial-gradient(ellipse 48% 44% at 12% 34%, rgba(255, 232, 172, 0.88) 0%, rgba(255, 188, 108, 0.28) 50%, transparent 100%), radial-gradient(ellipse 75% 70% at 86% 22%, rgba(56, 88, 136, 0.88) 0%, rgba(30, 52, 86, 0.72) 48%, rgba(14, 24, 42, 0.94) 100%), linear-gradient(115deg, #f5b468 0%, #c88662 22%, #5b596b 48%, #2c4364 76%, #16263d 100%);
+    }
+    .sunset-backdrop svg {
+      position: absolute;
+      left: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      overflow: hidden;
+    }
+  </style>
 </head>
 
 <body>
-  <div id="root"></div>
+  <div class="sunset-backdrop">
+    <svg class="sunset-svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="a" cx="8%" cy="44%" r="48%"><stop offset="0%" stop-color="#fff6d6" stop-opacity=".96"></stop><stop offset="22%" stop-color="#ffc066" stop-opacity=".76"></stop><stop offset="55%" stop-color="#df7a46" stop-opacity=".3"></stop><stop offset="100%" stop-color="#142236" stop-opacity="0"></stop></radialGradient><linearGradient id="c" x1="0%" y1="0%" y2="0%"><stop offset="0%" stop-color="#f5ad5e" stop-opacity=".48"></stop><stop offset="50%" stop-color="#485064" stop-opacity=".34"></stop><stop offset="100%" stop-color="#17273d" stop-opacity=".72"></stop></linearGradient><linearGradient id="d" x1="0%" y1="0%" y2="0%"><stop offset="0%" stop-color="#312720"></stop><stop offset="45%" stop-color="#1c2330"></stop><stop offset="100%" stop-color="#101b29"></stop></linearGradient><linearGradient id="e" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#0d131a"></stop><stop offset="100%" stop-color="#06080c"></stop></linearGradient></defs><path fill="url(#a)" d="M0 0h1600v1000H0z"></path><ellipse cx="220" cy="390" rx="300" ry="40" fill="#ffc478" opacity=".36"></ellipse><ellipse cx="460" cy="270" rx="380" ry="48" fill="#ffe0ad" opacity=".24"></ellipse><ellipse cx="1180" cy="210" rx="340" ry="42" fill="#7c9fc9" opacity=".14"></ellipse><path d="M0 620q420 45 820 0t780 55v325H0z" fill="url(#c)"></path><path d="M0 680l190-40 220 95 250-90 250 80 230-110 220 90 240 30v265H0z" fill="url(#d)"></path><path d="M0 815q260-50 520 10t600 20q260-65 480-5v160H0z" fill="url(#e)"></path></svg>
+  </div>
+
+  <div id="root" style="position:relative;z-index:1;width:100%;height:100%;"></div>
+
   <script type="module" src="/src/main.jsx"></script>
 </body>
 

@@ -347,7 +347,8 @@ function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSucce
           <FormGroup label="管理员账号">
             <InputGroup
               leftIcon="user"
-              placeholder="输入用户名或 @user:im.local"
+              placeholder={`输入用户名或 @user:${serverName}`}
+              size="large"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoFocus
@@ -359,6 +360,7 @@ function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSucce
               leftIcon="lock"
               type="password"
               placeholder="请输入密码"
+              size="large"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />

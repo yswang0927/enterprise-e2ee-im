@@ -18,7 +18,7 @@ body,
   margin: 0;
   padding: 0;
   min-height: 100vh;
-  background: #f6f7f9;
+  /*background: #f6f7f9;*/
   color: #1c2127;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
@@ -29,7 +29,7 @@ body,
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: linear-gradient(145deg, #1c2127 0%, #252a31 55%, #182026 100%);
+  /*background: linear-gradient(145deg, #1c2127 0%, #252a31 55%, #182026 100%);*/
 }
 
 .admin-auth-card {
@@ -37,6 +37,9 @@ body,
   max-width: 440px;
   padding: 28px 30px;
   border-radius: 6px;
+  background: rgba(255, 255, 255, 0.8) !important;
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
 
 .admin-auth-header {
@@ -88,6 +91,7 @@ body,
 }
 
 .admin-console {
+  background-color: #fff;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
