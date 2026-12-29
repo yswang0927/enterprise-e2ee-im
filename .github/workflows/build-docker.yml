@@ -1,0 +1,90 @@
+name: Build Docker Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Docker image tag (leave empty to use git tag or latest)'
+        required: false
+        default: ''
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-docker:
+    name: Build (linux-${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+          - arch: arm64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Determine image tag
+        id: meta
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.image_tag }}"
+          if [ -z "$TAG" ]; then
+            if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+              TAG="${GITHUB_REF_NAME}"
+            else
+              TAG="latest"
+            fi
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Build image
+        shell: bash
+        run: |
+          docker buildx build \
+            --platform linux/${{ matrix.arch }} \
+            --load \
+            -t e2ee-im:${{ steps.meta.outputs.tag }} \
+            .
+
+      - name: Export image to .tar.gz
+        shell: bash
+        run: |
+          docker save e2ee-im:${{ steps.meta.outputs.tag }} \
+            | gzip > docker-e2ee-im-${{ steps.meta.outputs.tag }}-linux-${{ matrix.arch }}.tar.gz
+          ls -lh e2ee-im-*.tar.gz
+
+      - name: Upload image archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-e2ee-im-${{ steps.meta.outputs.tag }}-linux-${{ matrix.arch }}
+          path: docker-e2ee-im-*.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Attach Docker images to Release
+    needs: build-docker
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish Release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*.tar.gz
