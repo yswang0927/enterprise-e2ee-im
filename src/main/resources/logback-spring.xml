@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <property name="LOG_PATH" value="${log.path:-./logs}" />
+    <property name="LOG_FILE_NAME" value="app" />
+
+    <!-- 控制台输出，仅用于开发调试使用 -->
+    <appender name="stdout" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>[%d{HH:mm:ss.SSS}] [%thread] %-5level %logger{35} - %msg%n</pattern>
+            <!-- <charset>UTF-8</charset> -->
+        </encoder>
+    </appender>
+
+    <!-- 使用按天滚动日志文件记录，并且设置了最大保留量 -->
+    <appender name="rollingFile" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/${LOG_FILE_NAME}.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/${LOG_FILE_NAME}.%d{yyyyMMdd}.%i.log</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <totalSizeCap>1GB</totalSizeCap>
+            <maxHistory>7</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <pattern>[%d{yyyy-MM-dd HH:mm:ss}] [%thread] %-5level %logger{35} - %msg%n</pattern>
+            <charset>UTF-8</charset>
+            <outputPatternAsHeader>false</outputPatternAsHeader>
+        </encoder>
+    </appender>
+    <appender name="file" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="rollingFile">
+            <queueSize>256</queueSize>
+            <discardingThreshold>20</discardingThreshold>
+            <neverBlock>true</neverBlock>
+            <maxFlushTime>2000</maxFlushTime>
+        </appender-ref>
+    </appender>
+
+    <logger name="org.springframework" level="WARN" />
+    <logger name="org.springframework.web" level="WARN" />
+    <logger name="org.springframework.boot" level="WARN" />
+    <logger name="org.thymeleaf" level="WARN" />
+    <logger name="io.netty" level="WARN" />
+
+    <!-- dev环境 -->
+    <springProfile name="dev">
+        <root level="INFO">
+            <appender-ref ref="stdout" />
+        </root>
+    </springProfile>
+
+    <!-- prod环境 -->
+    <springProfile name="prod">
+        <root level="INFO">
+            <appender-ref ref="file" />
+        </root>
+    </springProfile>
+
+</configuration>

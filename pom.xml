@@ -15,11 +15,18 @@
     <artifactId>matrix-enterprise-im</artifactId>
     <version>1.0.0</version>
     <name>matrix-enterprise-im</name>
-    <description>Federation-free Matrix Client-Server v3 Compatible Enterprise IM Homeserver (Spring Boot 4 + PostgreSQL 16)</description>
+    <description>Federation-free Matrix Client-Server v3 Compatible Enterprise IM Homeserver</description>
 
     <properties>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.version>21</java.version>
         <hazelcast.version>5.7.0</hazelcast.version>
+        <!-- assembly内层目录名称 -->
+        <assembly.dir>e2ee-im-${project.version}</assembly.dir>
+        <jdk.version>21.0.12</jdk.version>
+        <jdk.classifier></jdk.classifier>
     </properties>
 
     <dependencies>
@@ -65,11 +72,142 @@
     </dependencies>
 
     <build>
+        <finalName>e2ee-im-${project.version}</finalName>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-clean-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <filesets>
+                        <fileset>
+                            <directory>${basedir}/src/main/resources/static</directory>
+                            <!-- 删除目录下所有内容；若要连同 static 目录本身一起删除，需确认插件行为 -->
+                            <includes>
+                                <include>**/*</include>
+                            </includes>
+                        </fileset>
+                    </filesets>
+                </configuration>
+            </plugin>
+
+            <!-- maven构建前端node编译打包 -->
+            <plugin>
+                <groupId>com.github.eirslett</groupId>
+                <artifactId>frontend-maven-plugin</artifactId>
+                <version>2.0.2</version>
+                <configuration>
+                    <workingDirectory>${basedir}/frontend</workingDirectory>
+                    <installDirectory>${basedir}/frontend</installDirectory>
+                    <skipTests>true</skipTests>
+                    <npmRegistryURL>https://registry.npmmirror.com/</npmRegistryURL>
+                    <environmentVariables>
+                        <NODE_OPTIONS>--max-old-space-size=4096 --max-semi-space-size=1024</NODE_OPTIONS>
+                    </environmentVariables>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>install_node_npm</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>install-node-and-npm</goal>
+                        </goals>
+                        <configuration>
+                            <nodeVersion>v26.15.1</nodeVersion>
+                            <npmVersion>11.21.3</npmVersion>
+                            <nodeDownloadRoot>https://nodejs.org/dist/</nodeDownloadRoot>
+                            <npmDownloadRoot>https://registry.npmjs.org/npm/-/</npmDownloadRoot>
+                        </configuration>
+                    </execution>
+
+                    <execution>
+                        <id>npm_install</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <configuration>
+                            <arguments>install</arguments>
+                        </configuration>
+                    </execution>
+
+                    <execution>
+                        <id>npm_run_build</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <configuration>
+                            <arguments>run build</arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.11.0</version>
+                <executions>
+                    <execution>
+                        <id>copy-jdk</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/tmp</outputDirectory>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>openjdk</groupId>
+                                    <artifactId>jdk-linux</artifactId>
+                                    <version>${jdk.version}</version>
+                                    <classifier>${jdk.classifier}x64</classifier>
+                                    <type>tar.gz</type>
+                                </artifactItem>
+
+                                <artifactItem>
+                                    <groupId>openjdk</groupId>
+                                    <artifactId>jdk-linux</artifactId>
+                                    <version>${jdk.version}</version>
+                                    <classifier>${jdk.classifier}aarch64</classifier>
+                                    <type>tar.gz</type>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-assembly-plugin</artifactId>
+                <version>3.8.0</version>
+                <executions>
+                    <execution>
+                        <id>make-assembly-linux</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>single</goal>
+                        </goals>
+                        <configuration>
+                            <appendAssemblyId>true</appendAssemblyId>
+                            <runOnlyAtExecutionRoot>false</runOnlyAtExecutionRoot>
+                            <outputDirectory>${project.build.directory}</outputDirectory>
+                            <descriptors>
+                                <descriptor>${basedir}/pkg-assembly-linux-x64.xml</descriptor>
+                                <descriptor>${basedir}/pkg-assembly-linux-arm64.xml</descriptor>
+                            </descriptors>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
         </plugins>
     </build>
 </project>

@@ -1,0 +1,67 @@
+server:
+  port: 8008
+  shutdown: graceful
+
+spring:
+  profiles:
+    active: prod
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${IM_DB_URL:jdbc:postgresql://localhost:5434/matrix_im}
+    username: ${IM_DB_USERNAME:spec}
+    password: ${IM_DB_PASSWORD:123456}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 10
+      connection-timeout: 10000
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+matrix:
+  server-name: ${MATRIX_SERVER_NAME:im.local}
+  public-base-url: ${MATRIX_PUBLIC_BASE_URL:http://localhost:8008}
+  media-dir: ${MATRIX_MEDIA_DIR:./data/media}
+  # 1v1 单聊自动入房开关：true=自动为对方写入 join（免点接受）；false=写入标准 invite（需对方手动接受）
+  dm-auto-join: ${MATRIX_DM_AUTO_JOIN:true}
+  # 群聊自动入房开关：true=建群与拉人时自动为群成员写入 join（企微/飞书体验，免点接受）；false=写入标准 invite
+  group-auto-join: ${MATRIX_GROUP_AUTO_JOIN:true}
+  cors:
+    allowed-origins:
+      - "*"   # Matrix C-S 允许任意 Web 客户端跨域；生产可收紧为 ["https://im.example.com"]
+  security:
+    registration-enabled: false
+    registration-token: ""
+    password-min-length: 6
+    login-rate-limit-max: 20
+    login-rate-limit-window-seconds: 60
+    login-max-failed-attempts: 5
+    login-lockout-seconds: 600
+    trust-proxy-headers: false
+  cluster:
+    mode: ${MATRIX_CLUSTER_MODE:local}   # hazelcast | local
+    cluster-name: ${MATRIX_CLUSTER_NAME:matrix-enterprise-im}
+    port: ${MATRIX_CLUSTER_PORT:5701}
+    discovery: ${MATRIX_CLUSTER_DISCOVERY:tcp-ip}  # tcp-ip | multicast
+    members:
+      - 127.0.0.1
+  cache:
+    room-state-ttl-seconds: 600
+    room-state-max-size: 10000
+    key-count-ttl-seconds: 300
+  maintenance:
+    to-device-txn-retention-hours: 24
+    claimed-otk-retention-hours: 24
+    device-list-change-retention-days: 30
+    to-device-msg-retention-days: 30
+    event-archive-after-days: 180
+    event-archive-retention-days: 0
+    audit-log-retention-days: 365
+    cleanup-batch-size: 2000
+  voip:
+    turn-uris: []          # 可选 coturn / STUN 地址，如 ["turn:turn.example.com:3478?transport=udp"]
+    turn-shared-secret: "" # 可选 coturn static-auth-secret，配置后自动签发 HMAC-SHA1 临时凭证
+    turn-ttl-seconds: 86400

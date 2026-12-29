@@ -1,9 +1,12 @@
 .idea
 data
 target
+logs
+log
 .classpath
 .project
 frontend/node_modules
+frontend/node
 desktop/node_modules
 desktop/renderer
 desktop/dist
