@@ -63,7 +63,7 @@ jobs:
         run: |
           docker save e2ee-im:${{ steps.meta.outputs.tag }} \
             | gzip > docker-e2ee-im-${{ steps.meta.outputs.tag }}-linux-${{ matrix.arch }}.tar.gz
-          ls -lh e2ee-im-*.tar.gz
+          ls -lh docker-e2ee-im-*.tar.gz
 
       - name: Upload image archive
         uses: actions/upload-artifact@v4
