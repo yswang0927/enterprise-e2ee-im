@@ -259,7 +259,7 @@ export default function EmojiPicker({ onSelect }) {
     <div className="wc-emoji-picker">
       <div className="wc-emoji-picker-search">
         <InputGroup
-          small
+          size="small"
           leftIcon="search"
           placeholder={t('Search emoji (Chinese / English)')}
           value={query}

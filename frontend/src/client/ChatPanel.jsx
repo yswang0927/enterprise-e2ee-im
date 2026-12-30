@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { Virtuoso } from 'react-virtuoso';
-import { Button, ButtonGroup, Callout, Icon, Intent, NonIdealState, Popover, Position, Tag, TextArea, Divider } from '@blueprintjs/core';
+import { Button, ButtonGroup, Callout, Icon, Intent, NonIdealState, PopoverNext, PopoverNextPlacement, Tag, TextArea, Divider } from '@blueprintjs/core';
 import UserAvatar from './UserAvatar.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
 import { useResizable } from './useResizable.js';
@@ -824,14 +824,14 @@ export default function ChatPanel({
 
         <div className="wc-composer-toolbar">
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Popover
+            <PopoverNext
               isOpen={emojiOpen}
               onInteraction={(next) => setEmojiOpen(next)}
-              position={Position.TOP_LEFT}
+              placement={PopoverNextPlacement.TOP_START}
               content={<EmojiPicker onSelect={insertEmoji} />}
             >
               <Button size="small" variant="minimal" icon="emoji" text={t('Emoji')} title={t('Insert Emoji')} />
-            </Popover>
+            </PopoverNext>
 
             <Button
               size="small"

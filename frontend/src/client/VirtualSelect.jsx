@@ -6,9 +6,9 @@ import {
   InputGroup,
   Intent,
   NonIdealState,
-  Popover,
+  PopoverNext,
   PopoverInteractionKind,
-  Position,
+  PopoverNextPlacement,
   Tag,
   TagInput
 } from '@blueprintjs/core';
@@ -218,17 +218,17 @@ export default function VirtualSelect({
   };
 
   return (
-    <Popover
+    <PopoverNext
       ref={popoverRef}
       isOpen={isOpen}
       onInteraction={(nextOpen) => setIsOpen(nextOpen)}
       interactionKind={PopoverInteractionKind.CLICK}
-      position={Position.BOTTOM_LEFT}
+      placement={PopoverNextPlacement.BOTTOM}
       enforceFocus={false}
       autoFocus={false}
       disabled={disabled}
-      matchTargetWidth
-      minimal
+      matchTargetWidth={true}
+      arrow={false}
       {...popoverProps}
       renderTarget={({ isOpen: _isOpen, ref, ...targetProps }) => (
         <div ref={ref} {...targetProps}>
