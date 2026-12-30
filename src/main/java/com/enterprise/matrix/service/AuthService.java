@@ -238,7 +238,7 @@ public class AuthService {
         Integer cnt = jdbc.queryForObject("SELECT COUNT(*) FROM im_users WHERE user_id = ? OR username = ?",
                 Integer.class, userId, clean);
         if (cnt != null && cnt > 0) {
-            throw MatrixException.badRequest("M_USER_IN_USE", "Username is already taken: " + clean);
+            throw MatrixException.badRequest("M_USER_IN_USE", "Username is already taken: {0}", clean);
         }
         return Map.of("available", true);
     }
@@ -302,7 +302,7 @@ public class AuthService {
                     """, userId, username, displayName, department.isBlank() ? null : department,
                     passwordEncoder.encode(password), now, now);
         } catch (DataIntegrityViolationException ex) {
-            throw MatrixException.badRequest("M_USER_IN_USE", "Username is already taken: " + username);
+            throw MatrixException.badRequest("M_USER_IN_USE", "Username is already taken: {0}", username);
         }
 
         boolean inhibitLogin = body.path("inhibit_login").asBoolean(false);
@@ -484,7 +484,7 @@ public class AuthService {
                         "DENIED", Map.of("reason", "concurrent_already_initialized"));
                 throw MatrixException.forbidden("Admin account has already been initialized");
             }
-            throw MatrixException.badRequest("M_USER_IN_USE", "Username already exists: " + username);
+            throw MatrixException.badRequest("M_USER_IN_USE", "Username already exists: {0}", username);
         }
 
         metrics.recordRegistration("bootstrap");
@@ -803,7 +803,7 @@ public class AuthService {
                     """, userId, username, displayName, department.isBlank() ? null : department,
                     passwordEncoder.encode(password), role, now, now);
         } catch (DataIntegrityViolationException ex) {
-            throw MatrixException.badRequest("M_USER_IN_USE", "Username already exists: " + username);
+            throw MatrixException.badRequest("M_USER_IN_USE", "Username already exists: {0}", username);
         }
 
         metrics.recordRegistration("admin");
@@ -1266,7 +1266,7 @@ public class AuthService {
         int minLen = props.security().passwordMinLength();
         if (password == null || password.length() < minLen) {
             throw MatrixException.badRequest("M_WEAK_PASSWORD",
-                    "Password must be at least " + minLen + " characters long");
+                    "Password must be at least {0} characters long", minLen);
         }
     }
 }
