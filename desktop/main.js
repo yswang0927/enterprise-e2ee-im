@@ -242,7 +242,18 @@ function registerAppProtocol() {
 }
 
 function createTrayIcon() {
-  // 优先使用 32x32 专用托盘图标：macOS 按 @2x 显示为 16x16，Windows 按系统 DPI 缩放，无需再 resize
+  // macOS 优先使用专用单色模板托盘图标（Electron 会自动识别同目录下的 tray-mac@2x.png 适配 Retina）
+  if (process.platform === 'darwin') {
+    const macTrayPath = path.join(__dirname, 'build', 'tray-mac.png');
+    if (fs.existsSync(macTrayPath)) {
+      const img = nativeImage.createFromPath(macTrayPath);
+      if (!img.isEmpty()) {
+        img.setTemplateImage(true);
+        return img;
+      }
+    }
+  }
+  // 其它平台或回退：使用 tray.png
   const customPath = path.join(__dirname, 'build', 'tray.png');
   if (fs.existsSync(customPath)) {
     const img = nativeImage.createFromPath(customPath);

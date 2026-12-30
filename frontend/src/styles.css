@@ -174,7 +174,7 @@ body {
 
 input::placeholder,
 textarea::placeholder {
-  font-size: 0.85em;
+  font-size: 0.875em;
 }
 
 .bp6-button-text {
@@ -966,35 +966,42 @@ textarea::placeholder {
 /* macOS 隐藏原生标题栏后：为交通灯留出避让空间，并让顶部空白区可拖动窗口 */
 .macos-hidden-titlebar .wc-rail {
   width: 5rem;
-  padding-top: 3.5rem;
+  padding-top: 3rem;
   -webkit-app-region: drag;
 }
+
 .macos-hidden-titlebar .wc-rail button,
 .macos-hidden-titlebar .wc-rail .wc-avatar {
   -webkit-app-region: no-drag;
 }
+
 .macos-hidden-titlebar .chat-head,
 .macos-hidden-titlebar .sec-head {
   -webkit-app-region: drag;
 }
+
 .macos-hidden-titlebar .chat-head input,
 .macos-hidden-titlebar .chat-head button,
 .macos-hidden-titlebar .sec-head button {
   -webkit-app-region: no-drag;
 }
+
 .macos-hidden-titlebar .wc-list-header,
 .macos-hidden-titlebar .chat-pane .bp6-non-ideal-state {
   -webkit-app-region: drag;
 }
+
 .macos-hidden-titlebar .bp6-overlay,
 .macos-hidden-titlebar .bp6-dialog,
 .macos-hidden-titlebar .wc-list-header input,
 .macos-hidden-titlebar .wc-list-header button {
   -webkit-app-region: no-drag;
 }
+
 .macos-hidden-titlebar .login-wrap {
   -webkit-app-region: drag;
 }
+
 .macos-hidden-titlebar .login-wrap .login-card {
   -webkit-app-region: no-drag;
 }
@@ -1009,6 +1016,7 @@ textarea::placeholder {
   -webkit-backdrop-filter: blur(32px) saturate(150%);
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.04), 0 30px 80px rgba(0, 0, 0, 0.55), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
+
 .wc-shell::before {
   content: "";
   position: absolute;
@@ -1125,11 +1133,11 @@ textarea::placeholder {
   flex: 1;
   display: flex;
   min-width: 0;
-  height: calc(100vh - 0.5rem);
-  margin: 0.25rem 0.25rem 0 0;
+  height: calc(100vh - 0.8rem);
+  margin: 0.4rem 0.4rem 0 0;
   /*background: rgba(14, 18, 24, 0.34);*/
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 0.75rem;
+  border-radius: 0.875rem;
   overflow: hidden;
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.04), 0 30px 80px rgba(0, 0, 0, 0.55), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
@@ -2164,7 +2172,7 @@ textarea::placeholder {
   border: 1px solid #e5e7eb !important;
   border-radius: 0.375rem !important;
   padding: 0.5rem 0.625rem !important;
-  font-size: 0.8125rem !important;
+  font-size: 1rem !important;
   line-height: 1.5 !important;
 }
 
@@ -2779,7 +2787,7 @@ textarea::placeholder {
 .wc-login-footer {
   margin-top: 1.125rem;
   padding-top: 0.875rem;
-  border-top: 1px solid rgba(255,255,255,0.4);
+  border-top: 1px solid rgba(255, 255, 255, 0.4);
   display: flex;
   align-items: center;
   justify-content: space-between;
