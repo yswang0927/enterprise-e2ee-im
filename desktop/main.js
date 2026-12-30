@@ -261,6 +261,8 @@ function createMainWindow() {
     minHeight: 620,
     title: 'Enterprise E2EE IM',
     autoHideMenuBar: true,
+    // macOS 隐藏原生标题栏，保留交通灯按钮（左上角）；内容区需为交通灯留出避让空间
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden' } : {}),
     ...(hasAppIcon ? { icon: appIconPath } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -296,6 +298,23 @@ function createMainWindow() {
     event.preventDefault();
   });
 
+  // 发布版禁用 DevTools（开发版保留）：拦截打开快捷键 + devtools-opened 兜底关闭
+  if (app.isPackaged) {
+    mainWindow.webContents.on('devtools-opened', () => {
+      mainWindow.webContents.closeDevTools();
+    });
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return;
+      const key = (input.key || '').toLowerCase();
+      const isInspectShortcut =
+        key === 'f12' ||
+        (input.meta && input.alt && key === 'i') ||                  // macOS Cmd+Opt+I
+        ((input.ctrl || input.meta) && input.shift && key === 'i') || // Ctrl/Cmd+Shift+I
+        ((input.ctrl || input.meta) && input.shift && key === 'j');   // Ctrl/Cmd+Shift+J (Console)
+      if (isInspectShortcut) event.preventDefault();
+    });
+  }
+
   mainWindow.on('close', (event) => {
     if (!isQuitting) {
       event.preventDefault();
@@ -305,7 +324,11 @@ function createMainWindow() {
 
   mainWindow.on('focus', () => {
     mainWindow.flashFrame(false);
+    broadcastWindowActive();
   });
+  for (const evt of ['blur', 'show', 'hide', 'minimize', 'restore']) {
+    mainWindow.on(evt, broadcastWindowActive);
+  }
 
   if (DEV_SERVER_URL) {
     mainWindow.loadURL(DEV_SERVER_URL);
@@ -327,8 +350,22 @@ function formatDesktopDeviceName() {
   return rawHost ? `${rawHost} (${osLabel})` : `Enterprise Desktop (${osLabel})`;
 }
 
+// 窗口是否处于用户可见且聚焦状态：桌面端隐藏到托盘/最小化/失焦时均视为“隐藏”，
+// 用于替代渲染进程不可靠的 document.hidden（Electron 隐藏窗口时不会触发 visibilitychange）
+function isWindowActive() {
+  return Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()
+    && !mainWindow.isMinimized() && mainWindow.isFocused());
+}
+
+function broadcastWindowActive() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('desktop:window-active-changed', isWindowActive());
+  }
+}
+
 function registerIpcHandlers() {
   ipcMain.handle('desktop:get-device-name', () => formatDesktopDeviceName());
+  ipcMain.handle('desktop:is-window-active', () => isWindowActive());
 
   ipcMain.handle('desktop:get-config', async () => {
     const cfg = readConfig();

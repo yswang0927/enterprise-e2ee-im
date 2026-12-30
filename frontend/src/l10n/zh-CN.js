@@ -355,7 +355,7 @@ export default {
   "Not set": "未设置",
   "Online": "在线",
   "Online Devices & Long Polling": "在线设备与长轮询",
-  "Open": "已开放",
+  "Open": "打开",
   "Open self-registration (registration-enabled)": "开放自助注册 (registration-enabled)",
   "Operation failed": "操作失败",
   "Original message": "原消息",

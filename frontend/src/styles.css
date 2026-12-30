@@ -891,7 +891,7 @@ textarea::placeholder {
 }
 
 .reply-quote {
-  border-left: 0.1875rem solid #3b82f6;
+  /*border-left: 0.1875rem solid #3b82f6;*/
   background: rgba(59, 130, 246, 0.08);
   border-radius: 0.25rem;
   padding: 0.3125rem 0.5rem;
@@ -963,6 +963,28 @@ textarea::placeholder {
 
 
 /* ==================== WeCom-Style Three-Column Workbench ==================== */
+/* macOS 隐藏原生标题栏后：为交通灯留出避让空间，并让顶部空白区可拖动窗口 */
+.macos-hidden-titlebar .wc-rail {
+  padding-top: 2.25rem;
+  -webkit-app-region: drag;
+}
+.macos-hidden-titlebar .wc-rail button,
+.macos-hidden-titlebar .wc-rail .wc-avatar {
+  -webkit-app-region: no-drag;
+}
+.macos-hidden-titlebar .chat-head {
+  -webkit-app-region: drag;
+}
+.macos-hidden-titlebar .chat-head button {
+  -webkit-app-region: no-drag;
+}
+.macos-hidden-titlebar .login-wrap {
+  -webkit-app-region: drag;
+}
+.macos-hidden-titlebar .login-wrap .login-card {
+  -webkit-app-region: no-drag;
+}
+
 .wc-shell {
   display: flex;
   height: 100vh;
@@ -2275,7 +2297,7 @@ textarea::placeholder {
   border: none;
   background: #f0f2f5;
   color: #050505;
-  padding: 0.5rem 1.5rem 0.5rem 1rem;
+  padding: 0.5rem 1rem 0.5rem 1rem;
   border-radius: 1.125rem;
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
   line-height: 1.45;

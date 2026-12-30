@@ -227,6 +227,28 @@ export function onNotificationClick(callback) {
   return () => webNotifyListeners.delete(callback);
 }
 
+// 窗口是否处于隐藏/失焦状态：桌面端由主进程窗口状态驱动（Electron hide 不触发 visibilitychange），
+// Web 端回退到 document.hidden
+export async function isWindowHidden() {
+  const api = getDesktopApi();
+  if (api?.isWindowActive) {
+    const active = await api.isWindowActive();
+    return !active;
+  }
+  return typeof document !== 'undefined' ? document.hidden : false;
+}
+
+export function onWindowActiveChanged(callback) {
+  const api = getDesktopApi();
+  if (api?.onWindowActiveChanged) {
+    return api.onWindowActiveChanged(callback);
+  }
+  if (typeof callback !== 'function' || typeof document === 'undefined') return () => {};
+  const listener = () => callback(!document.hidden);
+  document.addEventListener('visibilitychange', listener);
+  return () => document.removeEventListener('visibilitychange', listener);
+}
+
 export async function openDecryptedFile({ fileName, data }) {
   const api = getDesktopApi();
   if (api) {

@@ -557,6 +557,7 @@ export default function ChatPanel({
                   <span
                     className="fb-e2ee-dot"
                     title={t('E2EE verified and encrypted')}
+                    style={{display:'none'}}
                   >
                     <Icon icon="lock" size={10} />
                   </span>

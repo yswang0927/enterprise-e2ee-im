@@ -20,6 +20,8 @@ import {
   setBadgeCount,
   showDesktopNotification,
   onNotificationClick,
+  isWindowHidden,
+  onWindowActiveChanged,
   openDecryptedFile,
   setNotificationsEnabled as persistNotificationsEnabled,
   requestNotificationPermission,
@@ -503,6 +505,7 @@ export default function App() {
   const msgEndRef = useRef(null);
   const fileInputRef = useRef(null);
   const secretStorageKeyRef = useRef(null);
+  const windowHiddenRef = useRef(false);
   const outboxRef = useRef({});
   const flushingRoomsRef = useRef(new Set());
   const creatingDmRef = useRef(new Set());
@@ -534,6 +537,14 @@ export default function App() {
   useEffect(() => {
     roomE2eeHintRef.current = roomE2eeHint;
   }, [roomE2eeHint]);
+
+  // 桌面端窗口隐藏/失焦状态（Electron 隐藏窗口不触发 visibilitychange，需由主进程驱动）
+  useEffect(() => {
+    let alive = true;
+    void isWindowHidden().then((hidden) => { if (alive) windowHiddenRef.current = hidden; });
+    const off = onWindowActiveChanged((active) => { windowHiddenRef.current = !active; });
+    return () => { alive = false; off?.(); };
+  }, []);
 
   // #14 内存模式下页面关闭/刷新时通过 keepalive 自动注销临时设备，防止服务端僵尸设备累积
   useEffect(() => {
@@ -622,7 +633,7 @@ export default function App() {
       const next = { ...prev };
       let changed = false;
       for (const r of joined) {
-        const isCurrentVisible = r.roomId === currentRoomRef.current && !document.hidden;
+        const isCurrentVisible = r.roomId === currentRoomRef.current && !windowHiddenRef.current;
         if (isCurrentVisible) {
           if (next[r.roomId]) {
             delete next[r.roomId];
@@ -1213,11 +1224,11 @@ export default function App() {
           event.getSender() !== session.userId &&
           !isRoomMuted &&
           !alreadyNotifiedIds.has(evId) &&
-          (room.roomId !== currentRoomRef.current || document.hidden);
+          (room.roomId !== currentRoomRef.current || windowHiddenRef.current);
 
         if (room.roomId === currentRoomRef.current) {
           setTimelineVersion((v) => v + 1);
-          if (!document.hidden && event.getSender() !== session.userId) {
+          if (!windowHiddenRef.current && event.getSender() !== session.userId) {
             void markRoomAsRead(cli, room);
           }
         } else if (!isEdit && event.getSender() !== session.userId) {
@@ -1320,7 +1331,7 @@ export default function App() {
           initialSyncPrepared &&
           !alreadyNotifiedIds.has(rawEvId) &&
           event.getSender() !== session.userId &&
-          (wasQueued || (isFreshLive && (roomId !== currentRoomRef.current || document.hidden)))
+          (wasQueued || (isFreshLive && (roomId !== currentRoomRef.current || windowHiddenRef.current)))
         ) {
           const isRoomMuted = Boolean(roomObj?.getAccountData?.('im.mute')?.getContent?.()?.muted);
           if (!isRoomMuted) {
