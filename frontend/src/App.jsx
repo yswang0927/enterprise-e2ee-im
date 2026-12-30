@@ -47,6 +47,30 @@ const LAST_SESSION_KEY = 'im_matrix_last_session_v1';
 const TAB_SESSION_KEY = 'im_matrix_tab_user_v1';
 const TAB_SWITCH_FLAG_KEY = 'im_matrix_tab_switch_v1';
 
+// 4S (Secret Storage) 私钥按账号持久化：同一设备重启后 SDK 需要它解锁 SSSS 并加载密钥备份私钥，
+// 否则会把同一设备误判为"新设备未解锁备份"。彻底退出登录时清除。
+const getSsssKeyStorageKey = (userId) => `im_ssss_key_${userId}`;
+function loadSsssKey(userId) {
+  try {
+    const raw = localStorage.getItem(getSsssKeyStorageKey(userId));
+    if (!raw) return null;
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? new Uint8Array(arr) : null;
+  } catch (_) {
+    return null;
+  }
+}
+function saveSsssKey(userId, key) {
+  try {
+    localStorage.setItem(getSsssKeyStorageKey(userId), JSON.stringify(Array.from(key || [])));
+  } catch (_) { }
+}
+function clearSsssKey(userId) {
+  try {
+    localStorage.removeItem(getSsssKeyStorageKey(userId));
+  } catch (_) { }
+}
+
 /**
  * 与 Cinny 保持一致的按账号独立 IndexedDB 命名规范：
  * - Sync 同步库: client@user:server
@@ -646,9 +670,17 @@ export default function App() {
         } catch (_) { }
 
         if (!dismissed) {
-          if (!activeVer && !serverVer) {
+          // 服务端有备份但本地尚未启用时，可能与 initRustCrypto 后台的 checkKeyBackupAndEnable 竞态；
+          // 主动触发一次解锁：同一设备用持久化的 4S 私钥即可加载备份私钥并启用，避免误判为新设备。
+          let effectiveActiveVer = activeVer;
+          if (serverVer && !effectiveActiveVer && typeof cryptoApi.checkKeyBackupAndEnable === 'function') {
+            await cryptoApi.checkKeyBackupAndEnable().catch(() => null);
+            effectiveActiveVer = await cryptoApi.getActiveSessionBackupVersion().catch(() => null);
+            if (effectiveActiveVer) setBackupVersion(effectiveActiveVer);
+          }
+          if (!effectiveActiveVer && !serverVer) {
             setModalMode((cur) => cur || 'prompt-setup-backup');
-          } else if (serverVer && !activeVer) {
+          } else if (serverVer && !effectiveActiveVer) {
             setModalMode((cur) => cur || 'prompt-restore-backup');
           }
         }
@@ -1017,10 +1049,14 @@ export default function App() {
       store,
       cryptoCallbacks: {
         getSecretStorageKey: async ({ keys }) => {
-          const privateKey = secretStorageKeyRef.current;
+          const privateKey = secretStorageKeyRef.current || loadSsssKey(session.userId);
           if (!privateKey) return null;
           const keyId = Object.keys(keys || {})[0];
           return keyId ? [keyId, privateKey] : null;
+        },
+        cacheSecretStorageKey: (_keyId, _keyInfo, privateKey) => {
+          secretStorageKeyRef.current = privateKey;
+          saveSsssKey(session.userId, privateKey);
         }
       }
     });
@@ -1585,6 +1621,7 @@ export default function App() {
       addLog(t('Generating a secure recovery key and initializing secure storage (SSSS)...'), 'ok');
       const recoveryKey = await cryptoApi.createRecoveryKeyFromPassphrase();
       secretStorageKeyRef.current = recoveryKey.privateKey;
+      saveSsssKey(me.userId, recoveryKey.privateKey);
 
       await cryptoApi.bootstrapSecretStorage({
         createSecretStorageKey: async () => recoveryKey,
@@ -1638,6 +1675,7 @@ export default function App() {
       addLog(t('1/4 Verifying and decoding recovery key...'), 'ok');
       const decodedKey = decodeMatrixRecoveryKey(keyStr);
       secretStorageKeyRef.current = decodedKey;
+      saveSsssKey(me.userId, decodedKey);
 
       addLog(t('2/4 Unlocking secure storage (SSSS) and loading backup private key...'), 'ok');
       await cryptoApi.bootstrapSecretStorage({
@@ -1759,6 +1797,7 @@ export default function App() {
       try {
         localStorage.removeItem(getOutboxStorageKey(logoutBaseUrl, logoutUserId));
       } catch (_) { }
+      clearSsssKey(logoutUserId);
     }
     secretStorageKeyRef.current = null;
     try {

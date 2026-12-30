@@ -57,7 +57,7 @@ const MIME_TYPES = {
   '.ttf': 'font/ttf'
 };
 
-// 16x16 minimal PNG fallback icon for tray when desktop/build/tray.png is absent
+// 16x16 minimal PNG fallback icon for tray when no custom tray icon is present
 const FALLBACK_TRAY_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAQAAAC1+jfqAAAAQklEQVR42mP8z8AARQxgwEhUABZgJCoACzASFYAFGIkKwAKMRAVgAUaiArAAI1EBWICRqAAswEhUABZgJCoAAQAA//8DAPsABQG5pN+sAAAAAElFTkSuQmCC';
 
@@ -198,15 +198,18 @@ function registerAppProtocol() {
 }
 
 function createTrayIcon() {
+  // 优先使用 32x32 专用托盘图标：macOS 按 @2x 显示为 16x16，Windows 按系统 DPI 缩放，无需再 resize
   const customPath = path.join(__dirname, 'build', 'tray.png');
   if (fs.existsSync(customPath)) {
     const img = nativeImage.createFromPath(customPath);
     if (!img.isEmpty()) return img;
   }
+  // 回退到应用大图标时缩放到托盘合适尺寸
+  const traySize = process.platform === 'darwin' ? 18 : 16;
   const appIconPath = path.join(__dirname, 'build', 'icon.png');
   if (fs.existsSync(appIconPath)) {
     const img = nativeImage.createFromPath(appIconPath);
-    if (!img.isEmpty()) return img.resize({ width: 18, height: 18 });
+    if (!img.isEmpty()) return img.resize({ width: traySize, height: traySize });
   }
   return nativeImage.createFromDataURL(`data:image/png;base64,${FALLBACK_TRAY_PNG_BASE64}`);
 }
