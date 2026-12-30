@@ -459,7 +459,7 @@ export default {
   "Select group members ({count} selected)": "选择群成员（已选 {count} 人）",
   "Self registration (REGISTER)": "自助注册 (REGISTER)",
   "Send": "发送",
-  "Send Message (End-to-End Encrypted DM)": "发消息（端到端加密单聊）",
+  "Send Message (E2E Encrypted DM)": "发消息（端到端加密单聊）",
   "Send failed: {reason}": "发送失败: {reason}",
   "Send voice": "发送语音",
   "Sensitive state update (ROOM_STATE_UPDATE)": "敏感状态修改 (ROOM_STATE_UPDATE)",

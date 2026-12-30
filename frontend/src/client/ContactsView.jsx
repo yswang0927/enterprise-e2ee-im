@@ -68,7 +68,7 @@ export default function ContactsView({
             }
           />
           <Button
-            icon="plus"
+            icon="new-comment"
             intent={Intent.PRIMARY}
             onClick={onOpenCreateGroup}
             title={t('Start Group Chat')}
@@ -154,7 +154,7 @@ export default function ContactsView({
                 size="large"
                 intent={Intent.PRIMARY}
                 icon="chat"
-                text={t('Send Message (End-to-End Encrypted DM)')}
+                text={t('Send Message (E2E Encrypted DM)')}
                 onClick={() => onStartDM(selectedUser)}
               />
             </div>

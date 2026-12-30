@@ -459,7 +459,7 @@ export default {
   "Select group members ({count} selected)": "Select group members ({count} selected)",
   "Self registration (REGISTER)": "Self registration (REGISTER)",
   "Send": "Send",
-  "Send Message (End-to-End Encrypted DM)": "Send Message (End-to-End Encrypted DM)",
+  "Send Message (E2E Encrypted DM)": "Send Message (E2E Encrypted DM)",
   "Send failed: {reason}": "Send failed: {reason}",
   "Send voice": "Send voice",
   "Sensitive state update (ROOM_STATE_UPDATE)": "Sensitive state update (ROOM_STATE_UPDATE)",

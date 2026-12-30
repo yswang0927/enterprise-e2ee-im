@@ -95,10 +95,10 @@ export default function ConversationList({
           }
         />
         <Button
-          icon="plus"
+          icon="new-comment"
           intent={Intent.PRIMARY}
           onClick={onOpenCreateGroup}
-          title={t('Start End-to-End Encrypted Group Chat')}
+          title={t('Start Group Chat')}
         />
       </div>
 
