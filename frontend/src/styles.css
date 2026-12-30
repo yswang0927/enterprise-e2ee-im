@@ -1052,7 +1052,7 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 0.375rem;
+  margin-bottom: 0.5rem;
 }
 
 .wc-status-dot {
