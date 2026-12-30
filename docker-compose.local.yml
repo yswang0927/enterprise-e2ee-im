@@ -19,12 +19,13 @@ services:
     volumes:
       - /home/docker-data/postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U im_user -d matrix_im"]
+      test: ["CMD-SHELL", "pg_isready -U e2ee_im -d matrix_im"]
       interval: 10s
       timeout: 5s
       retries: 5
 
   e2ee-im:
+    #build: .
     image: e2ee-im:1.0.0
     container_name: e2ee-im
     restart: unless-stopped
