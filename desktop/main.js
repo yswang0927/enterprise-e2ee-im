@@ -78,6 +78,50 @@ protocol.registerSchemesAsPrivileged([
 //app.setPath('userData', path.join(app.getPath('home'), '.enterprise-e2ee-im'));
 app.setPath('userData', path.join(app.getPath('appData'), 'Enterprise_E2EE_IM'));
 
+// 尽早抑制 Electron 默认应用菜单（File/Edit/View/Window/Help）。
+// macOS 上 setApplicationMenu(null) 走 ChangeApplicationMenu(nullptr) 直接 return，
+// 无法清除已安装的 [NSApp mainMenu]，因此必须传一个真正的 Menu 来覆盖。
+// 提供最小菜单：去掉英文 File/View/Help，仅保留应用菜单与标准快捷键
+// （Cmd+Q 退出、Cmd+C/V/X/A/Z 编辑、Cmd+M 最小化、Cmd+W 关闭），避免影响正常使用。
+function buildAppMenu() {
+  return Menu.buildFromTemplate([
+    {
+      role: 'appMenu',
+      submenu: [
+        { role: 'about' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' }
+      ]
+    },
+    {
+      label: '编辑',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' }
+      ]
+    },
+    {
+      label: '窗口',
+      submenu: [
+        { role: 'minimize' },
+        { role: 'zoom' },
+        { type: 'separator' },
+        { role: 'close' }
+      ]
+    }
+  ]);
+}
+Menu.setApplicationMenu(process.platform === 'darwin' ? buildAppMenu() : null);
+
 let mainWindow = null;
 let tray = null;
 let isQuitting = false;
@@ -514,7 +558,6 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
     cleanupDecryptedTempDir();
-    Menu.setApplicationMenu(null);
 
     const allowedOrigin = DEV_SERVER_URL ? new URL(DEV_SERVER_URL).origin : APP_ORIGIN;
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
