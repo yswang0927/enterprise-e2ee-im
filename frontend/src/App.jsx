@@ -38,6 +38,7 @@ import SearchModal from './client/SearchModal.jsx';
 import ProfileModal from './client/ProfileModal.jsx';
 
 import { copyText } from "./client/utils.js";
+import { useL10n, translate } from './l10n';
 
 const DEFAULT_BASE_URL = getInitialBaseUrl();
 
@@ -173,13 +174,13 @@ const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvw
  */
 function decodeMatrixRecoveryKey(recoveryKey) {
   const cleaned = recoveryKey.replace(/\s+/g, '');
-  if (!cleaned) throw new Error('恢复密钥不能为空');
+  if (!cleaned) throw new Error(translate('Recovery key cannot be empty'));
 
   let num = 0n;
   for (let i = 0; i < cleaned.length; i++) {
     const idx = BASE58_ALPHABET.indexOf(cleaned[i]);
     if (idx === -1) {
-      throw new Error(`恢复密钥包含非法字符: ${cleaned[i]}`);
+      throw new Error(translate('Recovery key contains invalid character: {char}', { char: cleaned[i] }));
     }
     num = num * 58n + BigInt(idx);
   }
@@ -190,11 +191,11 @@ function decodeMatrixRecoveryKey(recoveryKey) {
     num >>= 8n;
   }
   if (num !== 0n) {
-    throw new Error('恢复密钥长度不正确');
+    throw new Error(translate('Recovery key has an invalid length'));
   }
 
   if (bytes[0] !== 0x8b || bytes[1] !== 0x01) {
-    throw new Error('恢复密钥前缀校验失败（非标准 Matrix Recovery Key）');
+    throw new Error(translate('Recovery key prefix check failed (not a standard Matrix Recovery Key)'));
   }
 
   let parity = 0;
@@ -202,7 +203,7 @@ function decodeMatrixRecoveryKey(recoveryKey) {
     parity ^= bytes[i];
   }
   if (parity !== bytes[34]) {
-    throw new Error('恢复密钥校验位不匹配，请检查是否复制完整');
+    throw new Error(translate('Recovery key checksum mismatch; please check it was copied completely'));
   }
 
   return bytes.slice(2, 34);
@@ -283,6 +284,7 @@ const SAFE_AUDIO_MIMES = new Set([
 ]);
 
 function MediaAttachment({ content, baseUrl, accessToken }) {
+  const { t } = useL10n();
   const [objectUrl, setObjectUrl] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -295,7 +297,7 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
   const encryptedFile = content.file;
   const encryptedFileJson = encryptedFile ? JSON.stringify(encryptedFile) : '';
   const mxcUrl = encryptedFile ? encryptedFile.url : content.url;
-  const fileName = content.filename || content.body || '未命名文件';
+  const fileName = content.filename || content.body || t('Unnamed file');
   const fileSize = content.info?.size;
 
   useEffect(() => {
@@ -309,11 +311,11 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
       setError('');
       try {
         const httpUrl = mxcToDownloadUrl(baseUrl, mxcUrl);
-        if (!httpUrl) throw new Error('无效的 mxc:// 地址');
+        if (!httpUrl) throw new Error(t('Invalid mxc:// URL'));
         const res = await fetch(httpUrl, {
           headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
         });
-        if (!res.ok) throw new Error(`下载失败 (${res.status})`);
+        if (!res.ok) throw new Error(t('Download failed ({status})', { status: res.status }));
         let buf = await res.arrayBuffer();
         if (parsedEncFile) {
           buf = await decryptAttachment(buf, parsedEncFile);
@@ -323,7 +325,7 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
         createdUrl = URL.createObjectURL(blob);
         if (active) setObjectUrl(createdUrl);
       } catch (e) {
-        if (active) setError(e.message || '附件加载失败');
+        if (active) setError(e.message || t('Failed to load attachment'));
       } finally {
         if (active) setLoading(false);
       }
@@ -344,9 +346,9 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
     return (
       <div className="media-image-wrap">
         {loading || !objectUrl ? (
-          <div className="media-loading">正在解密图片...</div>
+          <div className="media-loading">{t('Decrypting image...')}</div>
         ) : (
-          <a href={objectUrl} target="_blank" rel="noreferrer" title="点击查看原图">
+          <a href={objectUrl} target="_blank" rel="noreferrer" title={t('Click to view original image')}>
             <img src={objectUrl} alt={fileName} className="media-img" />
           </a>
         )}
@@ -361,7 +363,7 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
     return (
       <div className="media-audio-wrap">
         {loading || !objectUrl ? (
-          <div className="media-loading">正在解密语音...</div>
+          <div className="media-loading">{t('Decrypting audio...')}</div>
         ) : (
           <audio controls src={objectUrl} className="media-audio-player" />
         )}
@@ -388,21 +390,22 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
               className="btn-xs primary media-dl-btn"
               onClick={() => openDecryptedFile({ fileName, data: decryptedBufRef.current })}
             >
-              打开
+              {t('Open')}
             </button>
           )}
           <a href={objectUrl} download={fileName} className="btn-xs primary media-dl-btn">
-            下载
+            {t('Download')}
           </a>
         </div>
       ) : (
-        <span className="media-loading">{loading ? '解密中...' : ''}</span>
+        <span className="media-loading">{loading ? t('Decrypting...') : ''}</span>
       )}
     </div>
   );
 }
 
 export default function App() {
+  const { t } = useL10n();
   const [baseUrl, setBaseUrl] = useState(DEFAULT_BASE_URL);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -766,7 +769,7 @@ export default function App() {
       return {
         ready: false,
         mode: 'block',
-        reason: `等待 ${invitedOthers.join(', ')} 接受邀请并激活 E2EE 设备`,
+        reason: t('Waiting for {users} to accept the invitation and activate their E2EE device', { users: invitedOthers.join(', ') }),
         warning: '',
         joinedOthers,
         unactivatedUsers: invitedOthers
@@ -827,7 +830,7 @@ export default function App() {
       return {
         ready: false,
         mode: 'block',
-        reason: `等待 ${allUnactivated.join(', ')} 首次登录激活 E2EE 设备`,
+        reason: t('Waiting for {users} to log in for the first time and activate their E2EE device', { users: allUnactivated.join(', ') }),
         warning: '',
         joinedOthers,
         unactivatedUsers: allUnactivated
@@ -837,10 +840,10 @@ export default function App() {
     // 2b. 群聊部分激活：已有同事可正常解密，不阻塞发送，但明确提示哪些成员尚未激活设备（无法解密此时发出的消息）
     const warnParts = [];
     if (unactivatedJoined.length > 0) {
-      warnParts.push(`群成员 ${unactivatedJoined.join(', ')} 尚未首次登录激活 E2EE 设备，将无法解密此时发出的消息（其登录后发出的新消息可正常解密）`);
+      warnParts.push(t('Group members {users} have not logged in for the first time to activate their E2EE device and cannot decrypt messages sent now (new messages they send after logging in can be decrypted normally)', { users: unactivatedJoined.join(', ') }));
     }
     if (invitedOthers.length > 0) {
-      warnParts.push(`${invitedOthers.join(', ')} 尚未接受群邀请`);
+      warnParts.push(t('{users} have not accepted the group invitation', { users: invitedOthers.join(', ') }));
     }
     if (warnParts.length > 0) {
       return {
@@ -884,7 +887,7 @@ export default function App() {
 
     let msgContent;
     if (isEncryptedRoom) {
-      addLog(`正在客户端加密附件: ${file.name} (${formatFileSize(file.size)})...`, 'ok');
+      addLog(t('Encrypting attachment on client: {name} ({size})...', { name: file.name, size: formatFileSize(file.size) }), 'ok');
       const { cipherBlob, fileMeta } = await encryptAttachment(file);
       const uploadRes = await cli.uploadContent(cipherBlob, {
         type: 'application/octet-stream',
@@ -913,7 +916,7 @@ export default function App() {
     }
 
     await cli.sendMessage(roomId, msgContent);
-    addLog(`已发送${isEncryptedRoom ? '加密' : ''}${isImage ? '图片' : isAudio ? '语音' : '文件'}: ${file.name}`, 'ok');
+    addLog(t('Sent {kind}: {name}', { kind: (isEncryptedRoom ? t('encrypted ') : '') + (isImage ? t('image') : isAudio ? t('voice') : t('file')), name: file.name }), 'ok');
   }, [addLog]);
 
   const flushOutboxForRoom = useCallback(async (roomId) => {
@@ -933,7 +936,7 @@ export default function App() {
       const itemsToSend = [...(outboxRef.current[roomId] || [])];
       if (itemsToSend.length === 0) return;
 
-      addLog(`对方已上线并激活 E2EE 设备，自动加密补发 ${itemsToSend.length} 条本地暂存消息...`, 'ok');
+      addLog(t('The other party is online and has activated their E2EE device; auto-resending {count} locally queued messages encrypted...', { count: itemsToSend.length }), 'ok');
       for (const item of itemsToSend) {
         try {
           if (item.kind === 'text') {
@@ -947,7 +950,7 @@ export default function App() {
           }
           removeOutboxItem(roomId, item.id);
         } catch (err) {
-          addLog(`补发暂存消息失败: ${err.message}`, 'err');
+          addLog(t('Failed to resend queued messages: {message}', { message: err.message }), 'err');
           break;
         }
       }
@@ -1023,20 +1026,20 @@ export default function App() {
     });
 
     if (store) {
-      addLog(`正在加载本地同步库 IndexedDB [${syncDbName}]...`, 'ok');
+      addLog(t('Loading local sync database IndexedDB [{name}]...', { name: syncDbName }), 'ok');
       await store.startup();
     }
 
     const storeMode = memoryMode
-      ? '临时内存模式 (不落盘)'
-      : `独立 IndexedDB [${cryptoDbName}]`;
-    addLog(`正在初始化 Rust Crypto WASM (${storeMode})...`, 'ok');
+      ? t('Temporary in-memory mode (not persisted)')
+      : t('Dedicated IndexedDB [{name}]', { name: cryptoDbName });
+    addLog(t('Initializing Rust Crypto WASM ({mode})...', { mode: storeMode }), 'ok');
     await cli.initRustCrypto(
       memoryMode
         ? { useIndexedDB: false }
         : { useIndexedDB: true, cryptoDatabasePrefix: cryptoDbPrefix }
     );
-    addLog(`Rust Crypto WASM 初始化完成${isRestore ? '（已自动恢复上次会话）' : ''}`, 'ok');
+    addLog(t('Rust Crypto WASM initialized{restored}', { restored: isRestore ? t(' (previous session auto-restored)') : '' }), 'ok');
 
     let ownKeysChecked = false;
     let directoryLoaded = false;
@@ -1078,7 +1081,7 @@ export default function App() {
       if (state === 'PREPARED') {
         initialSyncPrepared = true;
         const fromCache = Boolean(data?.fromCache);
-        addLog(fromCache ? '已从本地 IndexedDB 缓存恢复房间列表' : 'Initial /sync 完成 (PREPARED)', 'ok');
+        addLog(fromCache ? t('Restored room list from local IndexedDB cache') : t('Initial /sync complete (PREPARED)'), 'ok');
         refreshRooms(cli);
         refreshBackupStatus(cli, { promptIfMissing: true });
         flushAllOutboxes();
@@ -1125,7 +1128,7 @@ export default function App() {
             }
             if (clientRef.current === cli) {
               addLog(
-                `⚠ 服务端缺失本设备 (${session.deviceId}) 的 device_keys！对方将无法向本设备加密发送消息。请点击「退出」清空本账号本地 IndexedDB 后重新登录。`,
+                t('⚠ The server is missing device_keys for this device ({id})! Other parties will not be able to send encrypted messages to this device. Click "Log out" to clear the local IndexedDB for this account and log in again.', { id: session.deviceId }),
                 'err'
               );
             }
@@ -1151,7 +1154,7 @@ export default function App() {
           refreshCurrentRoomE2eeHint(cli, currentRoomRef.current);
         }
       } else if (state === 'ERROR' && data?.error?.httpStatus === 401) {
-        addLog('访问令牌已失效 (401)，请点击「退出」重新登录', 'err');
+        addLog(t('Access token expired (401); please click "Log out" and log in again'), 'err');
       }
     });
 
@@ -1189,7 +1192,7 @@ export default function App() {
               [room.roomId]: (prev[room.roomId] || 0) + 1
             }));
           }
-          addLog(`收到房间 [${room.name || room.roomId}] 新消息`, 'ok');
+          addLog(t('Received new message in room [{name}]', { name: room.name || room.roomId }), 'ok');
         }
 
         if (shouldNotify) {
@@ -1199,8 +1202,8 @@ export default function App() {
               if (liveEncryptedNotified.delete(evId) && !alreadyNotifiedIds.has(evId)) {
                 alreadyNotifiedIds.add(evId);
                 showDesktopNotification({
-                  title: room.name || '新消息',
-                  body: `${event.getSender()}: 收到一条加密消息`,
+                  title: room.name || t('New message'),
+                  body: `${event.getSender()}: ${t('Received an encrypted message')}`,
                   roomId: room.roomId,
                   eventId: evId
                 });
@@ -1209,8 +1212,8 @@ export default function App() {
           } else {
             alreadyNotifiedIds.add(evId);
             showDesktopNotification({
-              title: room.name || '新消息',
-              body: `${event.getSender()}: ${event.getContent()?.body || '收到新消息'}`,
+              title: room.name || t('New message'),
+              body: `${event.getSender()}: ${event.getContent()?.body || t('Received a new message')}`,
               roomId: room.roomId,
               eventId: evId
             });
@@ -1226,7 +1229,7 @@ export default function App() {
         if (type === 'm.reaction') {
           const rel = event.getContent()?.['m.relates_to'];
           if (rel?.key) {
-            addLog(`收到表情回应 ${rel.key} (${event.getSender()})`, 'ok');
+            addLog(t('Received reaction {emoji} ({sender})', { emoji: rel.key, sender: event.getSender() }), 'ok');
           }
         }
         if (room.roomId === currentRoomRef.current) {
@@ -1267,9 +1270,9 @@ export default function App() {
       const evId = rawEvId.slice(0, 10);
       if (err || event.isDecryptionFailure()) {
         const reason = err?.message || event.decryptionFailureReason || event.getContent()?.body || 'unknown';
-        addLog(`E2EE 解密失败: ${evId}... (${reason})`, 'err');
+        addLog(t('E2EE decryption failed: {id}... ({reason})', { id: evId, reason }), 'err');
       } else {
-        addLog(`E2EE 解密成功: ${evId}...`, 'ok');
+        addLog(t('E2EE decryption succeeded: {id}...', { id: evId }), 'ok');
         const roomObj = cli.getRoom(roomId);
         const indexItem = extractIndexableItem(event, roomObj);
         if (indexItem) {
@@ -1288,14 +1291,14 @@ export default function App() {
             alreadyNotifiedIds.add(rawEvId);
             const c = event.getContent?.() || {};
             const preview = c.msgtype === 'm.image'
-              ? '[图片]'
+              ? t('[Image]')
               : c.msgtype === 'm.file'
-                ? `[文件] ${c.body || ''}`
+                ? t('[File] {name}', { name: c.body || '' })
                 : c.msgtype === 'm.audio'
-                  ? '[语音消息]'
-                  : (c.body || '收到一条加密消息');
+                  ? t('[Voice message]')
+                  : (c.body || t('Received an encrypted message'));
             showDesktopNotification({
-              title: roomObj?.name || '新消息',
+              title: roomObj?.name || t('New message'),
               body: `${event.getSender()}: ${preview}`,
               roomId,
               eventId: rawEvId
@@ -1353,7 +1356,7 @@ export default function App() {
             setOutboxByRoom(parsed);
             const totalPending = Object.values(parsed).reduce((acc, arr) => acc + (arr?.length || 0), 0);
             if (totalPending > 0) {
-              addLog(`已从本地恢复 ${totalPending} 条待发送 Outbox 暂存消息`, 'warn');
+              addLog(t('Restored {count} pending Outbox messages from local storage', { count: totalPending }), 'warn');
             }
           }
         } else {
@@ -1420,13 +1423,13 @@ export default function App() {
           const remaining = removeSavedSession(candidate.userId);
           setSavedSessions(remaining);
           await deleteAccountIndexedDBs(candidate.userId);
-          setLoginError(`账号 ${candidate.userId} 的上次会话已失效，已自动清理本地缓存，请重新登录`);
+          setLoginError(t('The previous session for account {id} has expired; local cache was cleared automatically. Please log in again.', { id: candidate.userId }));
           setRestoringSession(false);
           return;
         }
 
         if (!whoamiRes.ok) {
-          throw new Error(`会话校验失败 (HTTP ${whoamiRes.status})`);
+          throw new Error(t('Session verification failed (HTTP {status})', { status: whoamiRes.status }));
         }
 
         const whoami = await whoamiRes.json();
@@ -1439,11 +1442,11 @@ export default function App() {
         }
 
         setUseMemoryCrypto(false);
-        addLog(`检测到本地有效会话，正在免密恢复 ${candidate.userId} (${candidate.deviceId})...`, 'ok');
+        addLog(t('Detected a valid local session; restoring {userId} ({deviceId}) without password...', { userId: candidate.userId, deviceId: candidate.deviceId }), 'ok');
         await startMatrixSession(candidate, { memoryMode: false, isRestore: true });
       } catch (err) {
         console.error(err);
-        setLoginError(`自动恢复会话失败: ${err.message || String(err)}，请手动登录`);
+        setLoginError(t('Auto session restore failed: {reason}; please log in manually', { reason: err.message || String(err) }));
       } finally {
         setRestoringSession(false);
       }
@@ -1465,19 +1468,19 @@ export default function App() {
         const remaining = removeSavedSession(session.userId);
         setSavedSessions(remaining);
         await deleteAccountIndexedDBs(session.userId);
-        setLoginError(`账号 ${session.userId} 的令牌已失效，已清理本地缓存，请用密码重新登录`);
+        setLoginError(t('The token for account {id} has expired; local cache was cleared. Please log in with your password again.', { id: session.userId }));
         return;
       }
       if (!whoamiRes.ok) {
-        throw new Error(`服务端校验失败 (${whoamiRes.status})`);
+        throw new Error(t('Server verification failed ({status})', { status: whoamiRes.status }));
       }
       setUseMemoryCrypto(false);
-      addLog(`正在切换至已保存会话: ${session.userId} (${session.deviceId})`, 'ok');
+      addLog(t('Switching to saved session: {userId} ({deviceId})', { userId: session.userId, deviceId: session.deviceId }), 'ok');
       await startMatrixSession(session, { memoryMode: false, isRestore: true });
     } catch (err) {
       console.error(err);
       setLoginError(err.message || String(err));
-      addLog(`恢复会话失败: ${err.message}`, 'err');
+      addLog(t('Failed to restore session: {message}', { message: err.message }), 'err');
     } finally {
       setLoggingIn(false);
     }
@@ -1530,7 +1533,7 @@ export default function App() {
       };
 
       const loginRes = await tempClient.login('m.login.password', loginPayload);
-      addLog(`登录成功: ${loginRes.user_id} (${loginRes.device_id})`, 'ok');
+      addLog(t('Login succeeded: {userId} ({deviceId})', { userId: loginRes.user_id, deviceId: loginRes.device_id }), 'ok');
 
       // 密码新登录会由服务端签发全新 device_id：
       // 若同账号此前在本地残留旧 device_id 的 IndexedDB，先清理并 best-effort 注销旧令牌，
@@ -1563,7 +1566,7 @@ export default function App() {
     } catch (err) {
       console.error(err);
       setLoginError(err.message || String(err));
-      addLog(`登录失败: ${err.message}`, 'err');
+      addLog(t('Login failed: {message}', { message: err.message }), 'err');
     } finally {
       setLoggingIn(false);
     }
@@ -1578,7 +1581,7 @@ export default function App() {
 
     setBackupBusy(true);
     try {
-      addLog('正在生成安全恢复密钥 (Recovery Key) 并初始化安全存储 (SSSS)...', 'ok');
+      addLog(t('Generating a secure recovery key and initializing secure storage (SSSS)...'), 'ok');
       const recoveryKey = await cryptoApi.createRecoveryKeyFromPassphrase();
       secretStorageKeyRef.current = recoveryKey.privateKey;
 
@@ -1593,8 +1596,8 @@ export default function App() {
             await makeRequest({});
           } catch (err) {
             if (err?.httpStatus === 401 && err?.data?.flows) {
-              const pwd = window.prompt('重置跨签主密钥需要二次身份验证，请输入当前登录密码：', password);
-              if (!pwd) throw new Error('已取消跨签密钥重置');
+              const pwd = window.prompt(t('Resetting the cross-signing master key requires re-authentication. Please enter your current login password:'), password);
+              if (!pwd) throw new Error(t('Cross-signing key reset cancelled'));
               await makeRequest({
                 type: 'm.login.password',
                 identifier: { type: 'm.id.user', user: me.userId },
@@ -1613,10 +1616,10 @@ export default function App() {
 
       setGeneratedRecoveryKey(recoveryKey.encodedPrivateKey);
       setModalMode('show-key');
-      addLog('端到端密钥备份已开启！本地 Megolm 密钥正自动加密上传至服务端', 'ok');
+      addLog(t('End-to-end key backup is enabled! Local Megolm keys are being encrypted and uploaded to the server automatically'), 'ok');
     } catch (err) {
       console.error(err);
-      addLog(`开启密钥备份失败: ${err.message}`, 'err');
+      addLog(t('Failed to enable key backup: {message}', { message: err.message }), 'err');
     } finally {
       setBackupBusy(false);
     }
@@ -1631,11 +1634,11 @@ export default function App() {
 
     setBackupBusy(true);
     try {
-      addLog('1/4 正在校验并解码恢复密钥 (Recovery Key)...', 'ok');
+      addLog(t('1/4 Verifying and decoding recovery key...'), 'ok');
       const decodedKey = decodeMatrixRecoveryKey(keyStr);
       secretStorageKeyRef.current = decodedKey;
 
-      addLog('2/4 正在解锁安全存储 (SSSS) 并加载备份私钥...', 'ok');
+      addLog(t('2/4 Unlocking secure storage (SSSS) and loading backup private key...'), 'ok');
       await cryptoApi.bootstrapSecretStorage({
         setupNewSecretStorage: false
       });
@@ -1643,19 +1646,19 @@ export default function App() {
         await cryptoApi.loadSessionBackupPrivateKeyFromSecretStorage();
       }
 
-      addLog('3/4 正在校验并启用服务端密钥备份...', 'ok');
+      addLog(t('3/4 Verifying and enabling server-side key backup...'), 'ok');
       const checkRes = await cryptoApi.checkKeyBackupAndEnable();
       const backupVer = checkRes?.backupInfo?.version || (await cryptoApi.getActiveSessionBackupVersion());
       setBackupVersion(backupVer || null);
-      addLog(`备份校验结果: version=${backupVer || 'none'}, trusted=${checkRes?.trustInfo?.trusted}`, 'ok');
+      addLog(t('Backup verification result: version={version}, trusted={trusted}', { version: backupVer || 'none', trusted: checkRes?.trustInfo?.trusted }), 'ok');
 
-      addLog('4/4 正在从服务端拉取并导入历史 Megolm 会话密钥...', 'ok');
+      addLog(t('4/4 Fetching and importing historical Megolm session keys from the server...'), 'ok');
       if (typeof cryptoApi.restoreKeyBackup === 'function') {
         const restoreRes = await cryptoApi.restoreKeyBackup();
-        addLog(`已从服务端恢复 Megolm 密钥: ${restoreRes?.imported ?? 0} / ${restoreRes?.total ?? 0} 条`, 'ok');
+        addLog(t('Restored Megolm keys from server: {imported} / {total}', { imported: restoreRes?.imported ?? 0, total: restoreRes?.total ?? 0 }), 'ok');
       } else if (typeof client.restoreKeyBackupWithSecretStorage === 'function') {
         const restoreRes = await client.restoreKeyBackupWithSecretStorage();
-        addLog(`已从服务端恢复 Megolm 密钥: ${restoreRes?.imported ?? 0} / ${restoreRes?.total ?? 0} 条`, 'ok');
+        addLog(t('Restored Megolm keys from server: {imported} / {total}', { imported: restoreRes?.imported ?? 0, total: restoreRes?.total ?? 0 }), 'ok');
       }
 
       // 主动触发当前已加载房间中所有密文消息的重新解密
@@ -1672,11 +1675,11 @@ export default function App() {
       setModalMode(null);
       setRestoreKeyInput('');
       setTimelineVersion((v) => v + 1);
-      addLog('历史密钥恢复流程完成！', 'ok');
+      addLog(t('Historical key restore process complete!'), 'ok');
     } catch (err) {
       console.error(err);
-      addLog(`恢复密钥失败: ${err.message}`, 'err');
-      alert(`恢复密钥失败: ${err.message}`);
+      addLog(t('Failed to restore keys: {message}', { message: err.message }), 'err');
+      alert(t('Failed to restore keys: {message}', { message: err.message }));
     } finally {
       setBackupBusy(false);
     }
@@ -1897,14 +1900,14 @@ export default function App() {
       if (existing.getMyMembership() === 'invite') {
         try {
           await client.joinRoom(existing.roomId);
-          addLog(`对方已发起单聊，自动接受并打开会话: ${existing.roomId}`, 'ok');
+          addLog(t('The other party started a DM; auto-accepted and opened conversation: {id}', { id: existing.roomId }), 'ok');
           refreshRooms(client);
         } catch (err) {
-          addLog(`加入已有单聊失败: ${err.message}`, 'err');
+          addLog(t('Failed to join existing DM: {message}', { message: err.message }), 'err');
           return;
         }
       } else {
-        addLog(`已存在与 ${targetId} 的单聊会话，直接切换打开`, 'ok');
+        addLog(t('A DM conversation with {id} already exists; switching to it', { id: targetId }), 'ok');
       }
       openRoom(existing.roomId);
       return;
@@ -1928,7 +1931,7 @@ export default function App() {
         ]
       });
       expectedRoomPeersRef.current[res.room_id] = [targetId];
-      addLog(`已创建 E2EE 单聊房间: ${res.room_id}`, 'ok');
+      addLog(t('Created E2EE DM room: {id}', { id: res.room_id }), 'ok');
       for (let attempt = 0; attempt < 15; attempt++) {
         if (client.getRoom(res.room_id)) break;
         await new Promise((r) => setTimeout(r, 100));
@@ -1936,7 +1939,7 @@ export default function App() {
       refreshRooms(client);
       openRoom(res.room_id);
     } catch (err) {
-      addLog(`创建单聊失败: ${err.message}`, 'err');
+      addLog(t('Failed to create DM: {message}', { message: err.message }), 'err');
     } finally {
       setTimeout(() => {
         creatingDmRef.current.delete(targetId);
@@ -1960,7 +1963,7 @@ export default function App() {
         ]
       });
       expectedRoomPeersRef.current[res.room_id] = inviteIds;
-      addLog(`已创建 E2EE 群聊 [${name}] (${res.room_id})，成员 ${inviteIds.length + 1} 人`, 'ok');
+      addLog(t('Created E2EE group [{name}] ({id}) with {count} members', { name, id: res.room_id, count: inviteIds.length + 1 }), 'ok');
       for (let attempt = 0; attempt < 15; attempt++) {
         if (client.getRoom(res.room_id)) break;
         await new Promise((r) => setTimeout(r, 100));
@@ -1968,7 +1971,7 @@ export default function App() {
       refreshRooms(client);
       openRoom(res.room_id);
     } catch (err) {
-      addLog(`创建群聊失败: ${err.message}`, 'err');
+      addLog(t('Failed to create group: {message}', { message: err.message }), 'err');
     }
   };
 
@@ -1976,11 +1979,11 @@ export default function App() {
     if (!client) return;
     try {
       await client.joinRoom(roomId);
-      addLog(`已加入房间: ${roomId}`, 'ok');
+      addLog(t('Joined room: {id}', { id: roomId }), 'ok');
       refreshRooms(client);
       openRoom(roomId);
     } catch (err) {
-      addLog(`加入房间失败: ${err.message}`, 'err');
+      addLog(t('Failed to join room: {message}', { message: err.message }), 'err');
     }
   };
 
@@ -1988,13 +1991,13 @@ export default function App() {
     if (!client || !currentRoomId || !targetUserId) return;
     try {
       await client.invite(currentRoomId, targetUserId.trim());
-      addLog(`已拉入 ${targetUserId.trim()} 加入当前会话`, 'ok');
+      addLog(t('Invited {id} to the current conversation', { id: targetUserId.trim() }), 'ok');
       setTimeout(() => {
         refreshRooms(client);
         refreshCurrentRoomE2eeHint(client, currentRoomId, { force: true });
       }, 250);
     } catch (err) {
-      addLog(`拉人失败: ${err.message}`, 'err');
+      addLog(t('Failed to invite member: {message}', { message: err.message }), 'err');
       throw err;
     }
   };
@@ -2003,13 +2006,13 @@ export default function App() {
     if (!client || !currentRoomId || !targetUserId) return;
     try {
       await client.kick(currentRoomId, targetUserId.trim(), 'Removed by admin');
-      addLog(`已移出 ${targetUserId.trim()}，matrix-js-sdk 将自动轮换 Megolm 群密钥`, 'warn');
+      addLog(t('Removed {id}; matrix-js-sdk will automatically rotate the Megolm group key', { id: targetUserId.trim() }), 'warn');
       setTimeout(() => {
         refreshRooms(client);
         refreshCurrentRoomE2eeHint(client, currentRoomId, { force: true });
       }, 250);
     } catch (err) {
-      addLog(`踢人失败: ${err.message}`, 'err');
+      addLog(t('Failed to remove member: {message}', { message: err.message }), 'err');
       throw err;
     }
   };
@@ -2018,14 +2021,14 @@ export default function App() {
     if (!client || !roomId) return;
     try {
       await client.leave(roomId);
-      addLog(`已退出会话 ${roomId}`, 'warn');
+      addLog(t('Left conversation {id}', { id: roomId }), 'warn');
       setDrawerOpen(false);
       if (currentRoomId === roomId) {
         setCurrentRoomId(null);
       }
       refreshRooms(client);
     } catch (err) {
-      addLog(`退出会话失败: ${err.message}`, 'err');
+      addLog(t('Failed to leave conversation: {message}', { message: err.message }), 'err');
       throw err;
     }
   };
@@ -2046,7 +2049,7 @@ export default function App() {
         return next;
       });
     } catch (err) {
-      addLog(`置顶操作失败: ${err.message}`, 'err');
+      addLog(t('Failed to update pinned state: {message}', { message: err.message }), 'err');
     }
   };
 
@@ -2062,7 +2065,7 @@ export default function App() {
         return next;
       });
     } catch (err) {
-      addLog(`免打扰设置失败: ${err.message}`, 'err');
+      addLog(t('Failed to update mute setting: {message}', { message: err.message }), 'err');
     }
   };
 
@@ -2070,10 +2073,10 @@ export default function App() {
     if (!client || !currentRoomId || !eventId) return;
     try {
       await client.redactEvent(currentRoomId, eventId);
-      addLog(`已撤回消息 ${eventId.slice(0, 10)}...`, 'ok');
+      addLog(t('Redacted message {id}...', { id: eventId.slice(0, 10) }), 'ok');
       setTimelineVersion((v) => v + 1);
     } catch (err) {
-      addLog(`撤回失败: ${err.message}`, 'err');
+      addLog(t('Failed to redact message: {message}', { message: err.message }), 'err');
     }
   };
 
@@ -2095,7 +2098,7 @@ export default function App() {
         setDrafts((prev) => ({ ...prev, [currentRoomId]: '' }));
         setTimelineVersion((v) => v + 1);
       } catch (err) {
-        addLog(`编辑失败: ${err.message}`, 'err');
+        addLog(t('Failed to edit message: {message}', { message: err.message }), 'err');
       }
       return;
     }
@@ -2116,7 +2119,7 @@ export default function App() {
           reason: check.reason,
           createdAt: Date.now()
         });
-        addLog(`已暂存到本地 Outbox（${check.reason}），待对方上线激活后自动加密发送`, 'warn');
+        addLog(t('Queued in local Outbox ({reason}); will be sent encrypted once the other party comes online and activates', { reason: check.reason }), 'warn');
         setTimelineVersion((v) => v + 1);
         return;
       }
@@ -2130,7 +2133,7 @@ export default function App() {
       }
       setTimelineVersion((v) => v + 1);
     } catch (err) {
-      addLog(`发送失败: ${err.message}`, 'err');
+      addLog(t('Failed to send: {message}', { message: err.message }), 'err');
     }
   };
 
@@ -2151,7 +2154,7 @@ export default function App() {
           reason: check.reason,
           createdAt: Date.now()
         });
-        addLog(`附件 [${file.name}] 已暂存到本地 Outbox（${check.reason}），待对方上线后自动加密上传发送`, 'warn');
+        addLog(t('Attachment [{name}] queued in local Outbox ({reason}); will be uploaded and sent encrypted once the other party comes online', { name: file.name, reason: check.reason }), 'warn');
         setTimelineVersion((v) => v + 1);
         return;
       }
@@ -2162,7 +2165,7 @@ export default function App() {
       setTimelineVersion((v) => v + 1);
     } catch (err) {
       console.error(err);
-      addLog(`附件发送失败: ${err.message}`, 'err');
+      addLog(t('Failed to send attachment: {message}', { message: err.message }), 'err');
     } finally {
       setUploading(false);
     }
@@ -2183,7 +2186,7 @@ export default function App() {
     try {
       if (myReactionEventId) {
         await client.redactEvent(currentRoomId, myReactionEventId);
-        addLog(`已取消表情回应 ${emoji}`, 'ok');
+        addLog(t('Removed reaction {emoji}', { emoji }), 'ok');
       } else {
         await client.sendEvent(currentRoomId, 'm.reaction', {
           'm.relates_to': {
@@ -2192,11 +2195,11 @@ export default function App() {
             key: emoji
           }
         });
-        addLog(`已添加表情回应 ${emoji}`, 'ok');
+        addLog(t('Added reaction {emoji}', { emoji }), 'ok');
       }
       setTimelineVersion((v) => v + 1);
     } catch (err) {
-      addLog(`表情回应操作失败: ${err.message}`, 'err');
+      addLog(t('Failed to update reaction: {message}', { message: err.message }), 'err');
     }
   };
 
@@ -2282,20 +2285,20 @@ export default function App() {
   }, [client, currentRoomId, missingReplyIdsKey]);
 
   const getEventPreview = (targetEv, targetId) => {
-    if (!targetEv) return `引用消息 ${String(targetId || '').slice(0, 12)}...`;
+    if (!targetEv) return t('Quoted message {id}...', { id: String(targetId || '').slice(0, 12) });
     const tid = targetEv.getId?.() || targetId;
     if (targetEv.isRedacted?.() || redactedEventIds.has(tid)) {
-      return '[该消息已被撤回]';
+      return t('[This message was recalled]');
     }
     if (targetEv.isDecryptionFailure?.()) {
-      return '[无法解密的历史消息]';
+      return t('[Unable to decrypt historical message]');
     }
     const c = editsByEventId[tid] || targetEv.getContent?.() || {};
-    if (c.msgtype === 'm.image') return `🖼 [图片] ${c.filename || c.body || ''}`.trim();
-    if (c.msgtype === 'm.file') return `📄 [文件] ${c.filename || c.body || ''}`.trim();
-    const rawBody = c.body || (targetEv.getType?.() === 'm.room.encrypted' ? '[解密中...]' : '');
+    if (c.msgtype === 'm.image') return t('🖼 [Image] {name}', { name: c.filename || c.body || '' }).trim();
+    if (c.msgtype === 'm.file') return t('📄 [File] {name}', { name: c.filename || c.body || '' }).trim();
+    const rawBody = c.body || (targetEv.getType?.() === 'm.room.encrypted' ? t('[Decrypting...]') : '');
     const cleanBody = getReplyToEventId(targetEv) ? stripReplyFallback(rawBody) : rawBody;
-    return cleanBody || '[空消息]';
+    return cleanBody || t('[Empty message]');
   };
 
   const jumpToMessage = (targetEventId) => {
@@ -2343,7 +2346,7 @@ export default function App() {
             <h2 style={{ marginBottom: '12px' }}>Enterprise E2EE IM</h2>
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', color: '#64748b', fontSize: '13px' }}>
               <Spinner size={20} intent={Intent.PRIMARY} />
-              <span>正在安全恢复会话...</span>
+              <span>{t('Restoring session securely...')}</span>
             </div>
           </div>
         </div>
@@ -2358,12 +2361,12 @@ export default function App() {
           <div className="wc-login-brand">
             <img src="/assets/logo.png" alt="Logo" className="wc-login-logo" />
             <h2>Enterprise E2EE IM</h2>
-            <p className="wc-login-sub">端到端加密企业即时通讯</p>
+            <p className="wc-login-sub">{t('End-to-end encrypted enterprise messaging')}</p>
           </div>
 
           {savedList.length > 0 && (
             <div className="wc-saved-accounts">
-              <div className="wc-saved-label">快捷登录</div>
+              <div className="wc-saved-label">{t('Quick login')}</div>
               <div className="quick-users">
                 {savedList.map((sess) => (
                   <Tag
@@ -2375,7 +2378,7 @@ export default function App() {
                     icon="user"
                     onClick={() => !loggingIn && handleResumeSession(sess)}
                     onRemove={(ev) => handleForgetSavedSession(ev, sess.userId)}
-                    title={`设备 ${sess.deviceId} (${sess.baseUrl})`}
+                    title={t('Device {id} ({url})', { id: sess.deviceId, url: sess.baseUrl })}
                   >
                     {sess.userId}
                   </Tag>
@@ -2384,12 +2387,12 @@ export default function App() {
             </div>
           )}
 
-          <FormGroup label="账号" labelFor="login-user" style={{ marginBottom: '12px' }}>
+          <FormGroup label={t('Account')} labelFor="login-user" style={{ marginBottom: '12px' }}>
             <InputGroup
               id="login-user"
               large
               leftIcon="user"
-              placeholder="用户名或 @user:im.local"
+              placeholder={t('Username or @user:im.local')}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoFocus
@@ -2397,13 +2400,13 @@ export default function App() {
             />
           </FormGroup>
 
-          <FormGroup label="密码" labelFor="login-pwd" style={{ marginBottom: '14px' }}>
+          <FormGroup label={t('Password')} labelFor="login-pwd" style={{ marginBottom: '14px' }}>
             <InputGroup
               id="login-pwd"
               large
               type="password"
               leftIcon="lock"
-              placeholder="请输入登录密码"
+              placeholder={t('Enter login password')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -2414,20 +2417,20 @@ export default function App() {
             <Checkbox
               checked={useMemoryCrypto}
               onChange={(e) => setUseMemoryCrypto(e.target.checked)}
-              label="无痕模式（不保存本地密钥）"
+              label={t('Incognito mode (do not save local keys)')}
               style={{ marginBottom: 0, fontSize: '12px', color: '#64748b' }}
             />
             <Button
               size="small"
               variant="minimal"
               icon="cog"
-              text="服务器"
+              text={t('Server')}
               onClick={() => setShowServerConfig((v) => !v)}
             />
           </div>
 
           <Collapse isOpen={showServerConfig}>
-            <FormGroup label="服务器地址" labelFor="login-server" style={{ marginTop: '10px', marginBottom: '12px' }}>
+            <FormGroup label={t('Server URL')} labelFor="login-server" style={{ marginTop: '10px', marginBottom: '12px' }}>
               <InputGroup
                 id="login-server"
                 leftIcon="globe-network"
@@ -2444,7 +2447,7 @@ export default function App() {
             type="submit"
             intent={Intent.PRIMARY}
             loading={loggingIn}
-            text="登录"
+            text={t('Log in')}
             style={{ marginTop: '14px', fontWeight: 600 }}
           />
 
@@ -2456,10 +2459,10 @@ export default function App() {
 
           <div className="wc-login-footer">
             <span>
-              <Icon icon="shield" size={12} intent={Intent.SUCCESS} /> Megolm E2EE 保护
+              <Icon icon="shield" size={12} intent={Intent.SUCCESS} /> {t('Megolm E2EE protection')}
             </span>
             {!isDesktop() && (
-              <a href="/admin" className="wc-login-admin-link">管理后台 →</a>
+              <a href="/admin" className="wc-login-admin-link">{t('Admin Console')} →</a>
             )}
           </div>
         </form>
@@ -2671,29 +2674,27 @@ export default function App() {
             } catch (_) { }
             setModalMode(null);
           }}
-          title="建议开启端到端加密密钥备份"
+          title={t('Enable End-to-End Encrypted Key Backup')}
           icon="shield"
           style={{ width: '440px', maxWidth: '92vw' }}
         >
           <DialogBody>
             <Callout intent={Intent.WARNING} icon="warning-sign" style={{ marginBottom: '12px' }}>
-              检测到当前账号在服务端尚未开启密钥备份。
+              {t('Key backup is not enabled on the server for the current account.')}
             </Callout>
             <div>
               <p className="wc-prof-backup-desc">
-                端到端加密消息仅在您的设备上解密。更换设备、清理本地数据或退出登录后，
-                本机保存的会话密钥会丢失，历史加密消息将无法再解密。
-                开启备份后，可将会话密钥安全托管至服务端，在新设备登录时恢复全部历史消息。
+{t('End-to-end encrypted messages are only decrypted on your device. Replacing devices, clearing local data, or logging out loses the session keys stored locally, making historical messages undecryptable. Enabling backup safely escrows session keys to the server so you can restore all history when logging in on a new device.')}
               </p>
 
               <div className="wc-prof-backup-points">
                 <div className="wc-prof-backup-point">
                   <Icon icon="lock" size={14} intent={Intent.SUCCESS} />
-                  <span>密钥先在本机用恢复密钥加密，服务端仅存密文，无法读取聊天内容。</span>
+                  <span>{t('Keys are first encrypted locally with your recovery key; the server only stores ciphertext and cannot read chat content.')}</span>
                 </div>
                 <div className="wc-prof-backup-point">
                   <Icon icon="key" size={14} intent={Intent.WARNING} />
-                  <span>恢复密钥是解锁备份的唯一凭证，服务端不保存明文，请务必离线妥善保管，不要与他人分享！</span>
+                  <span>{t('The recovery key is the only credential to unlock your backup; the server never stores it in plaintext. Keep it offline and do not share it with anyone!')}</span>
                 </div>
               </div>
             </div>
@@ -2702,7 +2703,7 @@ export default function App() {
             actions={
               <>
                 <Button
-                  text="暂不开启"
+                  text={t('Not now')}
                   onClick={() => {
                     try {
                       sessionStorage.setItem(`im_backup_prompt_dismissed_${me?.userId || ''}`, '1');
@@ -2714,7 +2715,7 @@ export default function App() {
                   intent={Intent.PRIMARY}
                   icon="shield"
                   loading={backupBusy}
-                  text="立即开启备份"
+                  text={t('Enable Backup Now')}
                   onClick={handleSetupKeyBackup}
                 />
               </>
@@ -2732,23 +2733,23 @@ export default function App() {
             } catch (_) { }
             setModalMode(null);
           }}
-          title="恢复历史加密消息密钥"
+          title={t('Restore Historical Encrypted Message Keys')}
           icon="key"
           style={{ width: '440px', maxWidth: '92vw' }}
         >
           <DialogBody>
             <Callout intent={Intent.PRIMARY} icon="info-sign" style={{ marginBottom: '12px' }}>
-              检测到服务端已有您的密钥备份，但当前新设备尚未解锁。
+              {t('A key backup exists on the server for your account, but this new device has not unlocked it yet.')}
             </Callout>
             <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#374151', margin: 0 }}>
-              输入您之前保存的恢复密钥（Recovery Key），即可从服务端拉取历史会话密钥并自动解密历史消息。
+              {t('Enter your previously saved recovery key to fetch historical session keys from the server and automatically decrypt your message history.')}
             </p>
           </DialogBody>
           <DialogFooter
             actions={
               <>
                 <Button
-                  text="稍后再说"
+                  text={t('Later')}
                   onClick={() => {
                     try {
                       sessionStorage.setItem(`im_backup_prompt_dismissed_${me?.userId || ''}`, '1');
@@ -2759,7 +2760,7 @@ export default function App() {
                 <Button
                   intent={Intent.PRIMARY}
                   icon="key"
-                  text="立即输入恢复密钥"
+                  text={t('Enter Recovery Key Now')}
                   onClick={() => setModalMode('restore-key')}
                 />
               </>
@@ -2772,8 +2773,8 @@ export default function App() {
         isOpen={logoutConfirmOpen}
         intent={Intent.DANGER}
         icon="warning-sign"
-        cancelButtonText="取消"
-        confirmButtonText={backupVersion ? '确认退出并清理' : '仍要退出并清理'}
+        cancelButtonText={t('Cancel')}
+        confirmButtonText={backupVersion ? t('Confirm Logout & Clear') : t('Logout & Clear Anyway')}
         loading={loggingOut}
         canEscapeKeyCancel={!loggingOut}
         canOutsideClickCancel={!loggingOut}
@@ -2786,33 +2787,34 @@ export default function App() {
             setLoggingOut(false);
           }
         }}
+        style={{width: '460px', maxWidth: '500px'}}
       >
         <p style={{ fontWeight: 600, fontSize: '14px', marginBottom: '8px' }}>
-          确认退出当前账号（{me?.userId}）？
+          {t('Confirm logging out of the current account ({id})?', { id: me?.userId })}
         </p>
         <p style={{ fontSize: '14px', color: '#4b5563', lineHeight: 1.55, marginBottom: '10px' }}>
-          该操作属于高风险清理操作，执行后将会：
+          {t('This is a high-risk cleanup operation. Proceeding will:')}
         </p>
         <ul style={{ fontSize: '13px', color: '#374151', lineHeight: 1.6, paddingLeft: '18px', marginBottom: '12px' }}>
-          <li>注销当前设备会话并吊销本机访问令牌；</li>
-          <li>清空本账号在本机的本地同步缓存、<strong>E2EE 加密密钥库</strong>及<strong>离线消息搜索索引</strong>；</li>
-          <li>若需保留本地数据以便下次免密切回，建议点击左侧栏「⇄ 切换」按钮。</li>
+          <li>{t('Sign out the current device session and revoke the local access token;')}</li>
+          <li>{t('Clear the local sync cache, ')}<strong>{t('E2EE key store')}</strong>{t(' and ')}<strong>{t('offline message search index')}</strong>{t(' for this account;')}</li>
+          <li>{t('To keep local data for passwordless switching later, click the "⇄ Switch" button in the left sidebar.')}</li>
         </ul>
         {backupVersion ? (
           <Callout intent={Intent.WARNING} icon="shield">
-            已开启服务端密钥备份（v{backupVersion}）。请确保您已妥善保存<strong>恢复密钥（Recovery Key）</strong>，否则重新登录后仍无法解密历史消息。
+            {t('Server-side key backup is enabled (v{version}). Make sure you have safely saved your ', { version: backupVersion })}<strong>{t('recovery key')}</strong>{t('; otherwise you will still not be able to decrypt history after logging in again.')}
           </Callout>
         ) : (
           <Callout intent={Intent.DANGER} icon="error">
             <div>
-              <strong>警告：当前账号尚未开启服务端密钥备份！</strong>
-              直接退出将永久丢失本机历史加密消息的解密密钥。
+              <strong>{t('Warning: server-side key backup is not enabled for this account!')}</strong>
+              {t('Logging out directly will permanently lose the decryption keys for your local encrypted message history.')}
             </div>
             <Button
               size="small"
               intent={Intent.PRIMARY}
               icon="shield"
-              text="先去开启密钥备份"
+              text={t('Enable Key Backup First')}
               style={{ marginTop: '8px' }}
               onClick={() => {
                 setLogoutConfirmOpen(false);
@@ -2831,21 +2833,21 @@ export default function App() {
             setRecoveryCopied(false);
             setModalMode(null);
           }}
-          title="请妥善保存您的恢复密钥 (Recovery Key)"
+          title={t('Save Your Recovery Key')}
           icon="key"
           style={{ width: '460px', maxWidth: '92vw' }}
         >
           <DialogBody>
             <Callout intent={Intent.WARNING} icon="warning-sign" style={{ marginBottom: '12px' }}>
               <div>
-                <p>换新设备或清空本地缓存后，需要输入此密钥才能解密历史加密消息。服务端不保存此明文密钥。</p>
-                <div>请将此恢复密钥保存到安全的地方，不要与他人分享！</div>
+                <p>{t('After switching devices or clearing the local cache, you will need this key to decrypt historical encrypted messages. The server does not store this plaintext key.')}</p>
+                <div>{t('Save this recovery key in a safe place and do not share it with anyone!')}</div>
               </div>
             </Callout>
             <div className="recovery-key-box">{generatedRecoveryKey}</div>
             {recoveryCopied && (
               <Callout intent={Intent.SUCCESS} icon="tick" compact={true} style={{ marginTop: '10px' }}>
-                恢复密钥已复制到剪贴板，请妥善保存！
+                {t('Recovery key copied to clipboard; save it safely!')}
               </Callout>
             )}
           </DialogBody>
@@ -2855,7 +2857,7 @@ export default function App() {
                 <Button
                   intent={recoveryCopied ? Intent.SUCCESS : Intent.PRIMARY}
                   icon={recoveryCopied ? 'tick' : 'clipboard'}
-                  text={recoveryCopied ? '已复制' : '复制密钥'}
+                  text={recoveryCopied ? t('Copied') : t('Copy Key')}
                   disabled={recoveryCopied}
                   onClick={async () => {
                     try {
@@ -2864,13 +2866,13 @@ export default function App() {
                       // Fallback for restricted contexts
                     }
                     setRecoveryCopied(true);
-                    addLog('恢复密钥已复制到剪贴板', 'ok');
+                    addLog(t('Recovery key copied to clipboard'), 'ok');
                     setTimeout(() => setRecoveryCopied(false), 3000);
                   }}
                 />
                 <Button
                   icon="tick"
-                  text="我已保存"
+                  text={t('I Have Saved It')}
                   onClick={() => {
                     setRecoveryCopied(false);
                     setModalMode(null);
@@ -2886,19 +2888,19 @@ export default function App() {
         <Dialog
           isOpen
           onClose={() => setModalMode(null)}
-          title="输入恢复密钥 (Recovery Key)"
+          title={t('Enter Recovery Key')}
           icon="key"
           style={{ width: '460px', maxWidth: '92vw' }}
         >
           <form onSubmit={handleRestoreKeyBackup}>
             <DialogBody>
               <Callout compact={true} intent={Intent.PRIMARY} icon="info-sign" style={{ marginBottom: '12px' }}>
-                输入之前保存的 Recovery Key，从服务端拉取历史会话密钥并自动解密历史消息。
+                {t('Enter your previously saved recovery key to fetch historical session keys from the server and automatically decrypt your message history.')}
               </Callout>
               <TextArea
                 fill
                 rows={3}
-                placeholder="例如: EsTc xxxx xxxx ..."
+                placeholder={t('e.g. EsTc xxxx xxxx ...')}
                 value={restoreKeyInput}
                 onChange={(e) => setRestoreKeyInput(e.target.value)}
                 autoFocus
@@ -2907,12 +2909,12 @@ export default function App() {
             <DialogFooter
               actions={
                 <>
-                  <Button text="取消" onClick={() => setModalMode(null)} />
+                  <Button text={t('Cancel')} onClick={() => setModalMode(null)} />
                   <Button
                     type="submit"
                     intent={Intent.PRIMARY}
                     loading={backupBusy}
-                    text="确认恢复"
+                    text={t('Confirm Restore')}
                   />
                 </>
               }

@@ -17,9 +17,9 @@ export default function SettingsModal({
       style={{ width: '660px', maxWidth: '94vw' }}
     >
       <DialogBody>
-        <div>
-          <span>{t('Live protocol and E2EE logs')}</span>
-          <Button size="small" variant="minimal" text={t('Clear')} onClick={onClearLogs} />
+        <div style={{marginBottom: '10px'}}>
+          <span style={{marginRight: '10px'}}>{t('Live protocol and E2EE logs')}</span>
+          <Button size="small" text={t('Clear')} onClick={onClearLogs} />
         </div>
         <div className="log-scroll wc-settings-logs">
           {logs.map((l) => (

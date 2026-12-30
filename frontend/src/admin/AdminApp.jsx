@@ -337,13 +337,13 @@ function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSucce
         </div>
 
         {bannerMessage && (
-          <Callout intent={Intent.SUCCESS} icon="tick-circle" style={{ marginBottom: '14px', fontSize: '13px' }}>
+          <Callout intent={Intent.SUCCESS} icon="tick-circle" compact={true} style={{ marginBottom: '14px', fontSize: '13px' }}>
             {bannerMessage}
           </Callout>
         )}
 
         {error && (
-          <Callout intent={Intent.DANGER} icon="error" style={{ marginBottom: '14px', fontSize: '13px' }}>
+          <Callout intent={Intent.DANGER} icon="error" compact={true} style={{ marginBottom: '14px', fontSize: '13px' }}>
             {error}
           </Callout>
         )}
@@ -1889,7 +1889,7 @@ export default function AdminApp() {
 
   return (
     <>
-      <OverlayToaster ref={toasterRef} position={Position.TOP_RIGHT} maxToasts={4} />
+      <OverlayToaster ref={toasterRef} position={Position.TOP} maxToasts={4} />
       {content}
     </>
   );

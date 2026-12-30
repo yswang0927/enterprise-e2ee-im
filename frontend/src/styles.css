@@ -1039,6 +1039,8 @@ textarea::placeholder {
   min-height: 3rem !important;
   padding: 0.375rem 0.125rem !important;
   border-radius: 0.5rem !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .wc-rail-btn-inner {
@@ -1046,6 +1048,8 @@ textarea::placeholder {
   flex-direction: column;
   align-items: center;
   gap: 0.1875rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .wc-rail-btn.active {
@@ -1286,7 +1290,7 @@ textarea::placeholder {
 }
 
 .wc-dept-title {
-  padding: 0.375rem 0.75rem;
+  padding: 0.275rem 0.75rem;
   background: #f9fafb;
   font-size: 0.6875rem;
   font-weight: 600;
@@ -1294,6 +1298,11 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.wc-dept-title .bp6-tag {
+  font-size: 0.75rem;
+  font-weight: normal;
 }
 
 .wc-contact-row {
@@ -1536,7 +1545,7 @@ textarea::placeholder {
   height: 13.75rem;
   background: #111827;
   color: #e5e7eb;
-  border-radius: 0 0 0.375rem 0.375rem;
+  border-radius: 0.375rem;
 }
 
 .wc-group-modal {
@@ -1945,6 +1954,7 @@ textarea::placeholder {
   padding: 1rem 1.375rem 1.375rem;
   max-height: 62vh;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .wc-prof-info-list {
@@ -2023,6 +2033,11 @@ textarea::placeholder {
   font-size: 0.875rem;
   font-weight: 600;
   color: #0f172a;
+  min-width: 0;
+}
+
+.wc-prof-backup-head .bp6-tag {
+  flex-shrink: 0;
 }
 
 .wc-prof-backup-desc {
@@ -2065,10 +2080,16 @@ textarea::placeholder {
 .wc-prof-backup-actions {
   display: flex;
   gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .wc-prof-backup-actions .bp6-button {
   flex: 1;
+  white-space: normal;
+}
+
+.wc-prof-security .bp6-button {
+  white-space: normal;
 }
 
 .wc-prof-backup-footnote {
@@ -2516,6 +2537,7 @@ textarea::placeholder {
     min-width: 2.5rem;
     min-height: 2.5rem !important;
     padding: 0.25rem 0.375rem !important;
+    overflow: hidden;
   }
 
   .wc-rail-label {

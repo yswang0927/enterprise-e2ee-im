@@ -2,6 +2,7 @@
  * Matrix v2 E2EE 附件加解密工具 (AES-256-CTR + SHA-256)
  * 符合 Matrix Client-Server Spec EncryptedFile (v2) 规范
  */
+import { translate } from './l10n';
 
 function toUnpaddedBase64(bytes) {
   let binary = '';
@@ -61,7 +62,7 @@ export async function decryptAttachment(cipherBuf, fileMeta) {
   const hashBuf = await crypto.subtle.digest('SHA-256', cipherBuf);
   const actualHash = toUnpaddedBase64(new Uint8Array(hashBuf));
   if (!fileMeta?.hashes?.sha256 || actualHash !== fileMeta.hashes.sha256) {
-    throw new Error('附件 SHA-256 校验失败，密文可能已损坏或缺少完整性校验');
+    throw new Error(translate('Attachment SHA-256 verification failed; ciphertext may be corrupted or missing integrity check'));
   }
 
   const key = await crypto.subtle.importKey(

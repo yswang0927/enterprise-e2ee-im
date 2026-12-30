@@ -6,6 +6,7 @@ import {
   Checkbox,
   Dialog,
   FormGroup,
+  HTMLSelect,
   Icon,
   InputGroup,
   Intent,
@@ -37,7 +38,7 @@ export default function ProfileModal({
   onLog,
   onClose
 }) {
-  const { t } = useL10n();
+  const { t, lang, setLang } = useL10n();
   const [activeTab, setActiveTab] = useState('info');
   const [displayName, setDisplayName] = useState(profile?.displayname || '');
   const [editingName, setEditingName] = useState(false);
@@ -244,7 +245,7 @@ export default function ProfileModal({
       isOpen
       onClose={onClose}
       className="wc-im-profile-dialog"
-      style={{ width: '460px', maxWidth: '94vw', padding: 0, overflow: 'hidden', borderRadius: '14px' }}
+      style={{ width: '560px', maxWidth: '94vw', padding: 0, overflow: 'hidden', borderRadius: '14px' }}
     >
       {/* Top Banner */}
       <div className="wc-prof-banner">
@@ -391,6 +392,25 @@ export default function ProfileModal({
                 <Tag minimal intent={syncState === 'SYNCING' || syncState === 'PREPARED' ? Intent.SUCCESS : Intent.NONE}>
                   {syncState || 'STOPPED'}
                 </Tag>
+              </span>
+            </div>
+
+            <div className="wc-prof-row">
+              <span className="wc-prof-row-label">
+                <Icon icon="translate" size={13} /> {t('Interface Language')}
+              </span>
+              <span className="wc-prof-row-val">
+                <HTMLSelect
+                  small
+                  fill={false}
+                  value={lang}
+                  onChange={(e) => setLang(e.target.value)}
+                  options={[
+                    { value: 'zh-CN', label: '简体中文' },
+                    { value: 'en', label: 'English' }
+                  ]}
+                  aria-label={t('Interface Language')}
+                />
               </span>
             </div>
           </div>
