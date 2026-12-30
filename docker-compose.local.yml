@@ -1,6 +1,6 @@
 # 非集群（单机）模式部署：PostgreSQL 16.8 + 单个 e2ee-im 节点
-# 启动：docker compose -f docker-compose.local.yml up -d --build
-# 停止：docker compose -f docker-compose.local.yml down
+# 启动：docker-compose -f docker-compose.local.yml up -d
+# 停止：docker-compose -f docker-compose.local.yml down
 #
 # 宿主机数据目录：
 #   /home/docker-data/postgres   -> PostgreSQL 数据
@@ -15,7 +15,7 @@ services:
       POSTGRES_USER: e2ee_im
       POSTGRES_PASSWORD: E2EE_IM@2027
     ports:
-      - "5434:5432"
+      - "15432:5432"
     volumes:
       - /home/docker-data/postgres:/var/lib/postgresql/data
     healthcheck:
@@ -25,7 +25,6 @@ services:
       retries: 5
 
   e2ee-im:
-    #build: .
     image: e2ee-im:1.0.0
     container_name: e2ee-im
     restart: unless-stopped
@@ -33,11 +32,14 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      # Compose同一自定义网络中，服务间以服务名解析，容器间通信走容器内部端口 5432
+      # 所以这里的 `postgres:5432` 配置是正确的
       IM_DB_URL: jdbc:postgresql://postgres:5432/matrix_im
       IM_DB_USERNAME: e2ee_im
       IM_DB_PASSWORD: E2EE_IM@2027
       MATRIX_CLUSTER_MODE: local
       MATRIX_SERVER_NAME: im.cloud
+      # 若对外以域名提供服务，应配置为客户端可访问的对外完整地址
       MATRIX_PUBLIC_BASE_URL: http://localhost:8008
       MATRIX_MEDIA_DIR: /app/data/media
     ports:

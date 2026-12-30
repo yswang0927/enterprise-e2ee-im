@@ -31,6 +31,17 @@ docker images | grep e2ee-im
 镜像内不含 `PostgreSQL`，需现场先准备 PG（可用 `docker-compose.yml` 里的 `postgres` 服务，或外部已有 PG）。单节点启动示例：
 
 ```
+# 创建宿主机数据目录，并授予权限，因为容器内用户为 matrix，否则服务端会提示报错：无写入权限
+mkdir -p /opt/e2ee-im/conf
+mkdir -p /opt/e2ee-im/media
+
+# a.查镜像内 matrix 的 UID:GID
+docker run --rm --entrypoint sh e2ee-im:1.0.0 -c 'id matrix'
+
+# b.按查到的 uid:gid 授权宿主机目录（示例为 100:101，请替换为实际值）
+sudo chown -R 100:101 /opt/e2ee-im/conf
+sudo chown -R 100:101 /opt/e2ee-im/media
+
 docker run -d --name e2ee-im \
   -p 8008:8008 -p 5701:5701 \
   -e IM_DB_URL='jdbc:postgresql://<PG地址>:5432/matrix_im' \
