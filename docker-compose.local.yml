@@ -1,0 +1,45 @@
+# 非集群（单机）模式部署：PostgreSQL 16.8 + 单个 e2ee-im 节点
+# 启动：docker compose -f docker-compose.local.yml up -d --build
+# 停止：docker compose -f docker-compose.local.yml down
+#
+# 宿主机数据目录：
+#   /home/docker-data/postgres   -> PostgreSQL 数据
+#   /home/docker-data/e2ee-im    -> 应用数据（媒体文件位于其 media/ 子目录）
+services:
+  postgres:
+    image: postgres:16.8
+    container_name: e2ee-im-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: matrix_im
+      POSTGRES_USER: e2ee_im
+      POSTGRES_PASSWORD: E2EE_IM@2027
+    ports:
+      - "5434:5432"
+    volumes:
+      - /home/docker-data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U im_user -d matrix_im"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  e2ee-im:
+    image: e2ee-im:1.0.0
+    container_name: e2ee-im
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      IM_DB_URL: jdbc:postgresql://postgres:5432/matrix_im
+      IM_DB_USERNAME: e2ee_im
+      IM_DB_PASSWORD: E2EE_IM@2027
+      MATRIX_CLUSTER_MODE: local
+      MATRIX_SERVER_NAME: im.cloud
+      MATRIX_PUBLIC_BASE_URL: http://localhost:8008
+      MATRIX_MEDIA_DIR: /app/data/media
+    ports:
+      - "8008:8008"
+    volumes:
+      - /home/docker-data/e2ee-im:/app/data
