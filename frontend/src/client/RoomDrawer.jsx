@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { Button, Callout, Divider, Intent, Switch, Tag } from '@blueprintjs/core';
 import { useResizable } from './useResizable.js';
 import VirtualSelect from './VirtualSelect.jsx';
+import { useL10n } from '../l10n';
 
 const getKey = (u) => u.user_id;
 const getLabel = (u) => u.display_name || u.user_id;
-const getGroup = (u) => (u.department && u.department.trim() ? u.department.trim() : '未分配部门');
 const getSearchText = (u) => u.user_id || '';
 
 export default function RoomDrawer({
@@ -21,6 +21,8 @@ export default function RoomDrawer({
   onLeaveRoom,
   onClose
 }) {
+  const { t } = useL10n();
+  const getGroup = (u) => (u.department && u.department.trim() ? u.department.trim() : t('Unassigned'));
   const [inviteTargets, setInviteTargets] = useState(() => new Set());
   const [busyAction, setBusyAction] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -68,7 +70,7 @@ export default function RoomDrawer({
       await onInviteUser(uid);
       setInviteTargets(new Set());
     } catch (err) {
-      setActionError(err?.message || '邀请成员失败');
+      setActionError(err?.message || t('Failed to invite member'));
     } finally {
       setBusyAction(false);
     }
@@ -80,7 +82,7 @@ export default function RoomDrawer({
     try {
       await onKickUser(userId);
     } catch (err) {
-      setActionError(err?.message || '移出成员失败（权限不足）');
+      setActionError(err?.message || t('Failed to remove member (insufficient permission)'));
     } finally {
       setBusyAction(false);
     }
@@ -88,27 +90,27 @@ export default function RoomDrawer({
 
   return (
     <aside className="wc-drawer" style={{ width: `${drawerWidth}px` }}>
-      <div className="wc-resize-handle-left" onMouseDown={onResizeMouseDown} title="拖拽调整宽度" />
+      <div className="wc-resize-handle-left" onMouseDown={onResizeMouseDown} title={t('Drag to resize')} />
       <div className="sec-head">
-        <span>会话详情</span>
+        <span>{t('Room Details')}</span>
         <Button size="small" variant="minimal" icon="cross" onClick={onClose} />
       </div>
 
       <div className="wc-drawer-sec">
-        <div className="wc-drawer-label">会话名称</div>
+        <div className="wc-drawer-label">{t('Room Name')}</div>
         <div className="wc-drawer-val">{room.name || room.roomId}</div>
         <div className="wc-drawer-sub">{room.roomId}</div>
       </div>
 
       <div className="wc-drawer-sec">
         <Switch
-          label="置顶会话"
+          label={t('Pin conversation')}
           checked={isPinned}
           onChange={onTogglePin}
           style={{ marginBottom: '6px' }}
         />
         <Switch
-          label="消息免打扰"
+          label={t('Mute notifications')}
           checked={isMuted}
           onChange={onToggleMute}
           style={{ marginBottom: 0 }}
@@ -123,7 +125,7 @@ export default function RoomDrawer({
 
       {canInvite && (
         <div className="wc-drawer-sec">
-          <div className="wc-drawer-label">邀请新成员</div>
+          <div className="wc-drawer-label">{t('Invite New Member')}</div>
           <div className="wc-invite-picker">
             <div style={{ flex: 1, minWidth: 0 }}>
               <VirtualSelect
@@ -135,8 +137,8 @@ export default function RoomDrawer({
                 getSearchText={getSearchText}
                 selectedKeys={inviteTargets}
                 onChange={setInviteTargets}
-                placeholder="选择同事..."
-                emptyText="无可邀请同事"
+                placeholder={t('Select a colleague...')}
+                emptyText={t('No invitable colleagues')}
                 leftIcon="user"
                 listHeight={300}
                 renderItem={(u, { selected, toggle }) => (
@@ -159,7 +161,7 @@ export default function RoomDrawer({
             </div>
             <Button
               intent={Intent.PRIMARY}
-              text="邀请"
+              text={t('Invite')}
               loading={busyAction}
               disabled={inviteTargets.size === 0}
               onClick={handleInvite}
@@ -170,7 +172,7 @@ export default function RoomDrawer({
 
       <Divider style={{ margin: 0 }} />
       <div className="wc-drawer-label" style={{ padding: '10px 14px 4px' }}>
-        群成员 ({members.length}){!canKick && ' · 仅群主/管理员可移出成员'}
+        {t('Group Members ({count})', { count: members.length })}{!canKick && t(' · Only owner/admins can remove members')}
       </div>
       <div className="wc-drawer-members">
         {members.map((m) => {
@@ -183,9 +185,9 @@ export default function RoomDrawer({
               <div>
                 <div className="wc-member-name">
                   {m.name || m.userId}{' '}
-                  {isMe && <Tag minimal intent={Intent.PRIMARY}>我</Tag>}
-                  {targetPl >= 100 && <Tag minimal intent={Intent.WARNING}>群主</Tag>}
-                  {targetPl >= 50 && targetPl < 100 && <Tag minimal intent={Intent.SUCCESS}>管理员</Tag>}
+                  {isMe && <Tag minimal intent={Intent.PRIMARY}>{t('Me')}</Tag>}
+                  {targetPl >= 100 && <Tag minimal intent={Intent.WARNING}>{t('Owner')}</Tag>}
+                  {targetPl >= 50 && targetPl < 100 && <Tag minimal intent={Intent.SUCCESS}>{t('Admin')}</Tag>}
                 </div>
                 <div className="wc-member-sub">
                   {profile?.department || m.userId}
@@ -196,10 +198,10 @@ export default function RoomDrawer({
                   size="small"
                   variant="minimal"
                   intent={Intent.DANGER}
-                  text="移出"
+                  text={t('Remove')}
                   disabled={busyAction}
                   onClick={() => handleKick(m.userId)}
-                  title="移出成员并轮换 Megolm 密钥"
+                  title={t('Remove member and rotate Megolm key')}
                 />
               )}
             </div>
@@ -214,7 +216,7 @@ export default function RoomDrawer({
             variant="minimal"
             intent={Intent.DANGER}
             icon="log-out"
-            text="退出该会话"
+            text={t('Leave conversation')}
             disabled={busyAction}
             onClick={async () => {
               setActionError('');
@@ -222,7 +224,7 @@ export default function RoomDrawer({
               try {
                 await onLeaveRoom(room.roomId);
               } catch (err) {
-                setActionError(err?.message || '退出失败');
+                setActionError(err?.message || t('Failed to leave'));
               } finally {
                 setBusyAction(false);
               }

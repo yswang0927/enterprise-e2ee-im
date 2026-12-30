@@ -59,7 +59,10 @@ public class L10n {
             return template;
         }
         try {
-            return new MessageFormat(template, localeForFormat(locale)).format(args);
+            // MessageFormat 把单个 ' 视为转义符，而英文原文常含 apostrophe 或 '{0}' 形式的占位符；
+            // 将裸单引号翻倍为 ''，使其作为字面单引号，保证 {0} 等占位符正常替换。
+            String escaped = template.replace("'", "''");
+            return new MessageFormat(escaped, localeForFormat(locale)).format(args);
         } catch (IllegalArgumentException ex) {
             log.warn("Failed to format l10n message [{}]: {}", template, ex.getMessage());
             return template;

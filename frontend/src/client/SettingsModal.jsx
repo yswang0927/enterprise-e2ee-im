@@ -1,23 +1,25 @@
 import React from 'react';
 import { Button, Dialog, DialogBody, DialogFooter } from '@blueprintjs/core';
+import { useL10n } from '../l10n';
 
 export default function SettingsModal({
   logs,
   onClearLogs,
   onClose
 }) {
+  const { t } = useL10n();
   return (
     <Dialog
       isOpen
       onClose={onClose}
-      title="诊断日志"
+      title={t('Diagnostic Logs')}
       icon="console"
       style={{ width: '660px', maxWidth: '94vw' }}
     >
       <DialogBody>
         <div>
-          <span>实时协议与 E2EE 日志</span>
-          <Button size="small" variant="minimal" text="清空" onClick={onClearLogs} />
+          <span>{t('Live protocol and E2EE logs')}</span>
+          <Button size="small" variant="minimal" text={t('Clear')} onClick={onClearLogs} />
         </div>
         <div className="log-scroll wc-settings-logs">
           {logs.map((l) => (
@@ -28,7 +30,7 @@ export default function SettingsModal({
           ))}
         </div>
       </DialogBody>
-      <DialogFooter actions={<Button text="关闭" onClick={onClose} />} />
+      <DialogFooter actions={<Button text={t('Close')} onClick={onClose} />} />
     </Dialog>
   );
 }

@@ -66,7 +66,7 @@ public class RoomKeyBackupService {
                 WHERE user_id = ? AND version = ? AND deleted = FALSE
                 """, ctx.userId(), version);
         if (rows.isEmpty()) {
-            throw MatrixException.notFound("Room key backup version not found: " + versionStr);
+            throw MatrixException.notFound("Room key backup version not found: {0}", versionStr);
         }
         return formatVersionRow(ctx.userId(), rows.getFirst());
     }
@@ -84,7 +84,7 @@ public class RoomKeyBackupService {
                 WHERE user_id = ? AND version = ? AND deleted = FALSE
                 """, jsonMapper.writeValueAsString(authData), ctx.userId(), version);
         if (updated == 0) {
-            throw MatrixException.notFound("Room key backup version not found: " + versionStr);
+            throw MatrixException.notFound("Room key backup version not found: {0}", versionStr);
         }
     }
 
@@ -97,7 +97,7 @@ public class RoomKeyBackupService {
                 WHERE user_id = ? AND version = ? AND deleted = FALSE
                 """, ctx.userId(), version);
         if (updated == 0) {
-            throw MatrixException.notFound("Room key backup version not found: " + versionStr);
+            throw MatrixException.notFound("Room key backup version not found: {0}", versionStr);
         }
         jdbc.update("DELETE FROM im_room_key_backups WHERE user_id = ? AND version = ?", ctx.userId(), version);
     }
@@ -328,7 +328,7 @@ public class RoomKeyBackupService {
         }
         if (latest.getFirst() != requested) {
             throw new MatrixException(HttpStatus.FORBIDDEN, "M_WRONG_ROOM_KEYS_VERSION",
-                    "Current backup version is " + latest.getFirst());
+                    "Current backup version is {0}", latest.getFirst());
         }
         return requested;
     }
@@ -340,7 +340,7 @@ public class RoomKeyBackupService {
                 Integer.class, userId, version
         );
         if (cnt == null || cnt == 0) {
-            throw MatrixException.notFound("Room key backup version not found: " + versionStr);
+            throw MatrixException.notFound("Room key backup version not found: {0}", versionStr);
         }
         return version;
     }
@@ -352,7 +352,7 @@ public class RoomKeyBackupService {
         try {
             return Long.parseLong(versionStr.trim());
         } catch (NumberFormatException e) {
-            throw MatrixException.notFound("Invalid backup version: " + versionStr);
+            throw MatrixException.notFound("Invalid backup version: {0}", versionStr);
         }
     }
 }

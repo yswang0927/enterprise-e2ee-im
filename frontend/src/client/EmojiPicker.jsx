@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { InputGroup, Button } from '@blueprintjs/core';
+import { useL10n } from '../l10n';
 
 // 微信常用表情（以 Unicode 近似表示，配中文名称与搜索关键词）
 // 格式: [unicode, 中文名, 搜索关键词]
@@ -245,12 +246,13 @@ const ALL_EMOJIS = GROUPS.flatMap((g) =>
 );
 
 export default function EmojiPicker({ onSelect }) {
+  const { t } = useL10n();
   const [query, setQuery] = useState('');
 
   const results = useMemo(() => {
     const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (tokens.length === 0) return ALL_EMOJIS;
-    return ALL_EMOJIS.filter((e) => tokens.every((t) => e.text.includes(t)));
+    return ALL_EMOJIS.filter((e) => tokens.every((tok) => e.text.includes(tok)));
   }, [query]);
 
   return (
@@ -259,7 +261,7 @@ export default function EmojiPicker({ onSelect }) {
         <InputGroup
           small
           leftIcon="search"
-          placeholder="搜索表情（中文 / 英文）"
+          placeholder={t('Search emoji (Chinese / English)')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           rightElement={
@@ -269,7 +271,7 @@ export default function EmojiPicker({ onSelect }) {
                 variant="minimal"
                 size="small"
                 onClick={() => setQuery('')}
-                title="清空搜索"
+                title={t('Clear search')}
               />
             ) : undefined
           }
@@ -278,7 +280,7 @@ export default function EmojiPicker({ onSelect }) {
       </div>
 
       {results.length === 0 ? (
-        <div className="wc-emoji-picker-empty">没有匹配的表情</div>
+        <div className="wc-emoji-picker-empty">{t('No matching emoji')}</div>
       ) : (
         <div className="wc-emoji-grid">
           <div className="wc-emoji-grid-list">

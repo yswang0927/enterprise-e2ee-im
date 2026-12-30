@@ -11,23 +11,25 @@ import {
   Tag
 } from '@blueprintjs/core';
 import { isDesktop, querySearchMessages } from '../platform/bridge.js';
+import { useL10n } from '../l10n';
 
-function formatResultTime(ts) {
+function formatResultTime(ts, lang) {
   if (!ts) return '';
   try {
-    return new Date(ts).toLocaleString('zh-CN', {
+    return new Intl.DateTimeFormat(lang, {
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
       hour12: false
-    });
+    }).format(new Date(ts));
   } catch (_) {
     return '';
   }
 }
 
 export default function SearchModal({ userId, rooms, currentRoomId, onSelectResult, onClose }) {
+  const { t, lang } = useL10n();
   const [query, setQuery] = useState('');
   const [scopeRoomId, setScopeRoomId] = useState('');
   const [results, setResults] = useState([]);
@@ -65,7 +67,7 @@ export default function SearchModal({ userId, rooms, currentRoomId, onSelectResu
     <Dialog
       isOpen
       onClose={onClose}
-      title="本地加密消息搜索"
+      title={t('Local Encrypted Message Search')}
       icon="search"
       style={{ width: '620px', maxWidth: '94vw' }}
     >
@@ -74,7 +76,7 @@ export default function SearchModal({ userId, rooms, currentRoomId, onSelectResu
           <div style={{ flex: 1 }}>
             <InputGroup
               leftIcon="search"
-              placeholder="输入关键词搜索已解密聊天记录（支持中文 / 英文 / 发送人）..."
+              placeholder={t('Enter keywords to search decrypted chat history (Chinese / English / sender)...')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               autoFocus
@@ -87,8 +89,8 @@ export default function SearchModal({ userId, rooms, currentRoomId, onSelectResu
             value={scopeRoomId}
             onChange={(e) => setScopeRoomId(e.target.value)}
             options={[
-              { value: '', label: '全部会话' },
-              ...(currentRoomId ? [{ value: currentRoomId, label: '仅当前会话' }] : []),
+              { value: '', label: t('All conversations') },
+              ...(currentRoomId ? [{ value: currentRoomId, label: t('Current conversation only') }] : []),
               ...rooms.map((r) => ({ value: r.roomId, label: r.name || r.roomId }))
             ]}
           />
@@ -97,10 +99,10 @@ export default function SearchModal({ userId, rooms, currentRoomId, onSelectResu
         <div style={{ marginBottom: '8px', fontSize: '12px', color: '#6b7280', display: 'flex', justifyContent: 'space-between' }}>
           <span style={{ display: 'none' }}>
             {isDesktop()
-              ? '🛡 SQLite FTS5 本机离线索引（明文不出设备）'
-              : '🔍 当前会话内存索引（桌面端支持 SQLite FTS5 持久化全文检索）'}
+              ? t('🛡 SQLite FTS5 local offline index (plaintext never leaves device)')
+              : t('🔍 Current conversation in-memory index (desktop supports persistent SQLite FTS5 full-text search)')}
           </span>
-          {query.trim() && <span>{searching ? '检索中...' : `找到 ${results.length} 条结果`}</span>}
+          {query.trim() && <span>{searching ? t('Searching...') : t('{count} results found', { count: results.length })}</span>}
         </div>
 
         <div className="wc-search-results">
@@ -108,11 +110,11 @@ export default function SearchModal({ userId, rooms, currentRoomId, onSelectResu
             <NonIdealState
               icon="search-text"
               iconSize={36}
-              title="搜索本地聊天记录"
-              description="所有 E2EE 消息仅在本地解密后建立索引，服务端无法读取"
+              title={t('Search local chat history')}
+              description={t('All E2EE messages are indexed only after local decryption; the server cannot read them')}
             />
           ) : results.length === 0 && !searching ? (
-            <NonIdealState icon="zoom-out" iconSize={36} title="未找到匹配消息" />
+            <NonIdealState icon="zoom-out" iconSize={36} title={t('No matching messages')} />
           ) : (
             results.map((item) => (
               <div
@@ -128,7 +130,7 @@ export default function SearchModal({ userId, rooms, currentRoomId, onSelectResu
                     <Tag minimal intent={Intent.PRIMARY}>{item.roomName || item.roomId}</Tag>
                     <span className="wc-search-sender">{item.sender}</span>
                   </div>
-                  <span className="wc-search-time">{formatResultTime(item.ts)}</span>
+                  <span className="wc-search-time">{formatResultTime(item.ts, lang)}</span>
                 </div>
                 <div className="wc-search-body">{item.body}</div>
               </div>
@@ -137,7 +139,7 @@ export default function SearchModal({ userId, rooms, currentRoomId, onSelectResu
         </div>
       </DialogBody>
       <DialogFooter
-        actions={<Button text="关闭 (Esc)" onClick={onClose} />}
+        actions={<Button text={t('Close (Esc)')} onClick={onClose} />}
       />
     </Dialog>
   );

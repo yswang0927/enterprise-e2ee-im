@@ -3,6 +3,7 @@ import { GroupedVirtuoso } from 'react-virtuoso';
 import { Button, Card, Elevation, InputGroup, Intent, NonIdealState, Tag } from '@blueprintjs/core';
 import { useResizable } from './useResizable.js';
 import UserAvatar from './UserAvatar.jsx';
+import { useL10n } from '../l10n';
 
 export default function ContactsView({
   directory,
@@ -11,6 +12,7 @@ export default function ContactsView({
   onStartDM,
   onOpenCreateGroup
 }) {
+  const { t } = useL10n();
   const [search, setSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState(null);
   const { size: paneWidth, onMouseDown: onResizeMouseDown } = useResizable({
@@ -34,7 +36,7 @@ export default function ContactsView({
 
     const map = new Map();
     for (const u of filtered) {
-      const dept = u.department && u.department.trim() ? u.department.trim() : '未分配部门';
+      const dept = u.department && u.department.trim() ? u.department.trim() : 'Unassigned';
       if (!map.has(dept)) map.set(dept, []);
       map.get(dept).push(u);
     }
@@ -43,21 +45,21 @@ export default function ContactsView({
     const counts = [];
     const users = [];
     for (const [dept, list] of map.entries()) {
-      groupNames.push(dept);
+      groupNames.push(dept === 'Unassigned' ? t('Unassigned') : dept);
       counts.push(list.length);
       users.push(...list);
     }
     return { groups: groupNames, groupCounts: counts, flatUsers: users };
-  }, [directory, search]);
+  }, [directory, search, t]);
 
   return (
     <div className={`wc-contacts-layout ${selectedUser ? 'mobile-has-selection' : ''}`}>
       <aside className="wc-list-pane" style={{ width: `${paneWidth}px` }}>
-        <div className="wc-resize-handle-right" onMouseDown={onResizeMouseDown} title="拖拽调整宽度" />
+        <div className="wc-resize-handle-right" onMouseDown={onResizeMouseDown} title={t('Drag to resize')} />
         <div className="wc-list-header">
           <InputGroup
             leftIcon="search"
-            placeholder="搜索同事 / 部门 / 账号..."
+            placeholder={t('Search colleagues / department / account...')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             fill
@@ -69,14 +71,14 @@ export default function ContactsView({
             icon="plus"
             intent={Intent.PRIMARY}
             onClick={onOpenCreateGroup}
-            title="发起群聊"
+            title={t('Start Group Chat')}
           />
         </div>
 
         <div className="wc-contacts-virtuoso-wrap">
           {flatUsers.length === 0 ? (
             <div style={{ paddingTop: '48px' }}>
-              <NonIdealState icon="people" title="暂无匹配联系人" />
+              <NonIdealState icon="people" title={t('No matching contacts')} />
             </div>
           ) : (
             <GroupedVirtuoso
@@ -125,7 +127,7 @@ export default function ContactsView({
                 size="small"
                 variant="minimal"
                 icon="chevron-left"
-                text="返回通讯录"
+                text={t('Back to Contacts')}
                 onClick={() => setSelectedUser(null)}
               />
             </div>
@@ -143,7 +145,7 @@ export default function ContactsView({
             <div className="wc-profile-id">{selectedUser.user_id}</div>
             <div className="wc-profile-dept">
               <Tag icon="office" minimal intent={Intent.PRIMARY}>
-                {selectedUser.department || '未分配部门'}
+                {selectedUser.department || t('Unassigned')}
               </Tag>
             </div>
             <div className="wc-profile-actions">
@@ -152,7 +154,7 @@ export default function ContactsView({
                 size="large"
                 intent={Intent.PRIMARY}
                 icon="chat"
-                text="发消息（端到端加密单聊）"
+                text={t('Send Message (End-to-End Encrypted DM)')}
                 onClick={() => onStartDM(selectedUser)}
               />
             </div>
@@ -160,8 +162,8 @@ export default function ContactsView({
         ) : (
           <NonIdealState
             icon="person"
-            title="企业通讯录"
-            description="从左侧按部门选择同事查看资料或发起端到端加密单聊"
+            title={t('Company Directory')}
+            description={t('Select a colleague by department to view profile or start an end-to-end encrypted DM')}
           />
         )}
       </main>

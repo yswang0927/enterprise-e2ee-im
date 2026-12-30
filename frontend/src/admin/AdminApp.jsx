@@ -38,38 +38,41 @@ import {
   saveAdminSession,
   clearAdminSession
 } from './api.js';
+import { useL10n } from '../l10n';
 
 const USERNAME_REGEX = /^[a-z0-9._=-]{3,64}$/;
 
-const AUDIT_ACTION_OPTIONS = [
-  { value: '', label: '全部动作' },
-  { value: 'ADMIN_BOOTSTRAP', label: '初始化管理员 (ADMIN_BOOTSTRAP)' },
-  { value: 'LOGIN_SUCCESS', label: '登录成功 (LOGIN_SUCCESS)' },
-  { value: 'LOGIN_FAILED', label: '登录失败 (LOGIN_FAILED)' },
-  { value: 'LOGIN_LOCKED', label: '防爆破锁定 (LOGIN_LOCKED)' },
-  { value: 'LOGIN_RATE_LIMITED', label: 'IP 限流拦截 (LOGIN_RATE_LIMITED)' },
-  { value: 'LOGOUT', label: '退出登录 (LOGOUT)' },
-  { value: 'LOGOUT_ALL', label: '全端登出 (LOGOUT_ALL)' },
-  { value: 'REGISTER', label: '自助注册 (REGISTER)' },
-  { value: 'PASSWORD_CHANGE', label: '用户改密 (PASSWORD_CHANGE)' },
-  { value: 'ACCOUNT_DEACTIVATE', label: '用户注销 (ACCOUNT_DEACTIVATE)' },
-  { value: 'DEVICE_DELETE', label: '删除设备 (DEVICE_DELETE)' },
-  { value: 'CROSS_SIGNING_UPLOAD', label: '跨签上传 (CROSS_SIGNING_UPLOAD)' },
-  { value: 'ROOM_KICK', label: '移出成员 (ROOM_KICK)' },
-  { value: 'ROOM_STATE_UPDATE', label: '敏感状态修改 (ROOM_STATE_UPDATE)' },
-  { value: 'EVENT_REDACT', label: '消息撤回 (EVENT_REDACT)' },
-  { value: 'ADMIN_ACCESS_DENIED', label: '越权访问拒绝 (ADMIN_ACCESS_DENIED)' },
-  { value: 'ADMIN_USER_CREATE', label: '管理员建号 (ADMIN_USER_CREATE)' },
-  { value: 'ADMIN_USER_UPDATE', label: '管理员修改用户 (ADMIN_USER_UPDATE)' },
-  { value: 'ADMIN_PASSWORD_RESET', label: '管理员重置密码 (ADMIN_PASSWORD_RESET)' },
-  { value: 'ADMIN_USER_UNLOCK', label: '管理员解除锁定 (ADMIN_USER_UNLOCK)' },
-  { value: 'ADMIN_DEVICE_REVOKE', label: '管理员吊销设备 (ADMIN_DEVICE_REVOKE)' }
-];
+function getAuditActionOptions(t) {
+  return [
+  { value: '', label: t('All actions') },
+  { value: 'ADMIN_BOOTSTRAP', label: t('Initialize admin (ADMIN_BOOTSTRAP)') },
+  { value: 'LOGIN_SUCCESS', label: t('Login succeeded (LOGIN_SUCCESS)') },
+  { value: 'LOGIN_FAILED', label: t('Login failed (LOGIN_FAILED)') },
+  { value: 'LOGIN_LOCKED', label: t('Brute-force lock (LOGIN_LOCKED)') },
+  { value: 'LOGIN_RATE_LIMITED', label: t('IP rate limited (LOGIN_RATE_LIMITED)') },
+  { value: 'LOGOUT', label: t('Logout (LOGOUT)') },
+  { value: 'LOGOUT_ALL', label: t('Logout all devices (LOGOUT_ALL)') },
+  { value: 'REGISTER', label: t('Self registration (REGISTER)') },
+  { value: 'PASSWORD_CHANGE', label: t('User password change (PASSWORD_CHANGE)') },
+  { value: 'ACCOUNT_DEACTIVATE', label: t('Account deactivation (ACCOUNT_DEACTIVATE)') },
+  { value: 'DEVICE_DELETE', label: t('Device deleted (DEVICE_DELETE)') },
+  { value: 'CROSS_SIGNING_UPLOAD', label: t('Cross-signing upload (CROSS_SIGNING_UPLOAD)') },
+  { value: 'ROOM_KICK', label: t('Member removed (ROOM_KICK)') },
+  { value: 'ROOM_STATE_UPDATE', label: t('Sensitive state update (ROOM_STATE_UPDATE)') },
+  { value: 'EVENT_REDACT', label: t('Message redacted (EVENT_REDACT)') },
+  { value: 'ADMIN_ACCESS_DENIED', label: t('Admin access denied (ADMIN_ACCESS_DENIED)') },
+  { value: 'ADMIN_USER_CREATE', label: t('Admin user created (ADMIN_USER_CREATE)') },
+  { value: 'ADMIN_USER_UPDATE', label: t('Admin user updated (ADMIN_USER_UPDATE)') },
+  { value: 'ADMIN_PASSWORD_RESET', label: t('Admin password reset (ADMIN_PASSWORD_RESET)') },
+  { value: 'ADMIN_USER_UNLOCK', label: t('Admin user unlocked (ADMIN_USER_UNLOCK)') },
+  { value: 'ADMIN_DEVICE_REVOKE', label: t('Admin device revoked (ADMIN_DEVICE_REVOKE)') }
+  ];
+}
 
-function formatDateTime(ts) {
+function formatDateTime(ts, lang) {
   if (!ts) return '-';
   try {
-    return new Date(Number(ts)).toLocaleString('zh-CN', { hour12: false });
+    return new Date(Number(ts)).toLocaleString(lang, { hour12: false });
   } catch (_) {
     return String(ts);
   }
@@ -83,10 +86,10 @@ function formatBytes(bytes) {
   return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function formatRemainingMs(ms) {
+function formatRemainingMs(ms, t) {
   const sec = Math.ceil(Number(ms || 0) / 1000);
-  if (sec < 60) return `${sec} 秒`;
-  return `${Math.ceil(sec / 60)} 分钟`;
+  if (sec < 60) return t('{count} seconds', { count: sec });
+  return t('{count} minutes', { count: Math.ceil(sec / 60) });
 }
 
 function outcomeIntent(outcome) {
@@ -107,12 +110,13 @@ function replaceAdminUrl(path) {
 // ==================== Initial Admin Setup Page (/admin/setup) ====================
 
 function SetupPage({ bootstrapInfo, onSetupComplete }) {
+  const { t } = useL10n();
   const serverName = bootstrapInfo?.server_name || 'im.local';
   const minPwdLen = bootstrapInfo?.password_min_length || 6;
 
   const [username, setUsername] = useState('admin');
-  const [displayName, setDisplayName] = useState('系统管理员');
-  const [department, setDepartment] = useState('安全与运维部');
+  const [displayName, setDisplayName] = useState(t('System Administrator'));
+  const [department, setDepartment] = useState(t('Security & Operations'));
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -127,15 +131,15 @@ function SetupPage({ bootstrapInfo, onSetupComplete }) {
     e.preventDefault();
     setError('');
     if (!usernameValid) {
-      setError('管理员账号须为 3-64 位小写字母、数字或 . _ = -');
+      setError(t('Admin username must be 3-64 lowercase letters, digits, or . _ = -'));
       return;
     }
     if (!passwordValid) {
-      setError(`密码长度不能少于 ${minPwdLen} 位`);
+      setError(t('Password must be at least {min} characters', { min: minPwdLen }));
       return;
     }
     if (!confirmMatches) {
-      setError('两次输入的密码不一致');
+      setError(t('The two passwords do not match'));
       return;
     }
 
@@ -145,12 +149,12 @@ function SetupPage({ bootstrapInfo, onSetupComplete }) {
         username: cleanUser,
         password,
         confirmPassword,
-        displayName: displayName.trim() || '系统管理员',
+        displayName: displayName.trim() || t('System Administrator'),
         department: department.trim()
       });
       onSetupComplete(res.username || cleanUser);
     } catch (err) {
-      setError(err.message || '初始化管理员账号失败');
+      setError(err.message || t('Failed to initialize admin account'));
     } finally {
       setSubmitting(false);
     }
@@ -162,13 +166,13 @@ function SetupPage({ bootstrapInfo, onSetupComplete }) {
         <div className="admin-auth-header">
           <img src="/assets/logo.png" alt="Logo" className="admin-auth-logo" />
           <div>
-            <h1 className="admin-auth-title">初始化系统管理员</h1>
-            <p className="admin-auth-subtitle">首次部署引导 · Homeserver: {serverName}</p>
+            <h1 className="admin-auth-title">{t('Initialize System Administrator')}</h1>
+            <p className="admin-auth-subtitle">{t('First deployment guide · Homeserver: {serverName}', { serverName })}</p>
           </div>
         </div>
 
         <Callout intent={Intent.PRIMARY} icon="info-sign" style={{ marginBottom: '16px', fontSize: '12px' }}>
-          当前系统尚未配置任何管理员账号。请创建首个企业超级管理员账号，创建完成后将跳转回 <code>/admin</code> 登录页。
+          {t('No admin account has been configured yet. Create the first enterprise super admin account; after creation you will be redirected to the /admin login page.')}
         </Callout>
 
         {error && (
@@ -179,66 +183,66 @@ function SetupPage({ bootstrapInfo, onSetupComplete }) {
 
         <form onSubmit={handleSubmit}>
           <FormGroup
-            label="管理账号"
-            labelInfo="(必填)"
+            label={t('Admin Username')}
+            labelInfo={t('(required)')}
             helperText={
               cleanUser
-                ? `Matrix ID 将生成为 @${cleanUser}:${serverName}`
-                : '3-64 位小写字母、数字或 . _ = -'
+                ? t('Matrix ID will be @{user}:{server}', { user: cleanUser, server: serverName })
+                : t('3-64 lowercase letters, digits, or . _ = -')
             }
             intent={cleanUser && !usernameValid ? Intent.DANGER : Intent.NONE}
           >
             <InputGroup
               leftIcon="user"
-              placeholder="例如: admin"
+              placeholder={t('e.g. admin')}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoFocus
             />
           </FormGroup>
 
-          <FormGroup label="显示名称" labelInfo="(可选)">
+          <FormGroup label={t('Display Name')} labelInfo={t('(optional)')}>
             <InputGroup
               leftIcon="id-number"
-              placeholder="系统管理员"
+              placeholder={t('System Administrator')}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
             />
           </FormGroup>
 
-          <FormGroup label="所属部门" labelInfo="(可选)">
+          <FormGroup label={t('Department')} labelInfo={t('(optional)')}>
             <InputGroup
               leftIcon="office"
-              placeholder="例如: 安全与运维部"
+              placeholder={t('e.g. Security & Operations')}
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
             />
           </FormGroup>
 
           <FormGroup
-            label="密码"
-            labelInfo={`(至少 ${minPwdLen} 位)`}
+            label={t('Password')}
+            labelInfo={t('(at least {min} characters)', { min: minPwdLen })}
             intent={password && !passwordValid ? Intent.WARNING : Intent.NONE}
           >
             <InputGroup
               leftIcon="lock"
               type="password"
-              placeholder={`请输入至少 ${minPwdLen} 位密码`}
+              placeholder={t('Enter at least {min} characters', { min: minPwdLen })}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
           </FormGroup>
 
           <FormGroup
-            label="确认密码"
-            labelInfo="(必填)"
-            helperText={confirmPassword && !confirmMatches ? '两次输入的密码不一致' : undefined}
+            label={t('Confirm Password')}
+            labelInfo={t('(required)')}
+            helperText={confirmPassword && !confirmMatches ? t('The two passwords do not match') : undefined}
             intent={confirmPassword && !confirmMatches ? Intent.DANGER : Intent.NONE}
           >
             <InputGroup
               leftIcon="lock"
               type="password"
-              placeholder="请再次输入密码"
+              placeholder={t('Enter password again')}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
             />
@@ -251,13 +255,13 @@ function SetupPage({ bootstrapInfo, onSetupComplete }) {
             size="large"
             loading={submitting}
             icon="endorsed"
-            text="创建管理员账号"
+            text={t('Create Admin Account')}
           />
         </form>
 
         <div className="admin-auth-footer">
-          <span>该引导仅可执行一次</span>
-          <a href="/">返回 IM 客户端</a>
+          <span>{t('This setup can only be run once')}</span>
+          <a href="/">{t('Back to IM Client')}</a>
         </div>
       </Card>
     </div>
@@ -267,6 +271,7 @@ function SetupPage({ bootstrapInfo, onSetupComplete }) {
 // ==================== Admin Login Page (/admin) ====================
 
 function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSuccess }) {
+  const { t } = useL10n();
   const serverName = bootstrapInfo?.server_name || 'im.local';
   const [username, setUsername] = useState(initialUsername || '');
   const [password, setPassword] = useState('');
@@ -284,7 +289,7 @@ function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSucce
     setError('');
     const cleanUser = username.trim();
     if (!cleanUser || !password) {
-      setError('请输入管理员账号与密码');
+      setError(t('Please enter admin username and password'));
       return;
     }
 
@@ -304,16 +309,16 @@ function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSucce
         // Non-admin account: revoke the issued token immediately so no unused device lingers
         adminApi.logout(loginRes.access_token).catch(() => { });
         if (meErr.status === 403) {
-          setError('该账号不具备管理员 (ADMIN) 权限，已拒绝登录并记录安全审计');
+          setError(t('This account lacks ADMIN privileges; login denied and recorded in the security audit'));
         } else {
-          setError(meErr.message || '校验管理员身份失败');
+          setError(meErr.message || t('Failed to verify admin identity'));
         }
       }
     } catch (err) {
       if (err.status === 429 && err.retryAfterMs) {
-        setError(`触发安全限流或失败锁定，请在 ${formatRemainingMs(err.retryAfterMs)} 后重试`);
+        setError(t('Rate limited or locked after failed attempts; retry in {time}', { time: formatRemainingMs(err.retryAfterMs, t) }));
       } else {
-        setError(err.message || '登录失败');
+        setError(err.message || t('Login failed'));
       }
     } finally {
       setSubmitting(false);
@@ -326,8 +331,8 @@ function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSucce
         <div className="admin-auth-header">
           <img src="/assets/logo.png" alt="Logo" className="admin-auth-logo" />
           <div>
-            <h1 className="admin-auth-title">Enterprise IM 管理后台</h1>
-            <p className="admin-auth-subtitle">需要 ADMIN 角色权限 · Homeserver: {serverName}</p>
+            <h1 className="admin-auth-title">{t('Enterprise IM Admin Console')}</h1>
+            <p className="admin-auth-subtitle">{t('Requires ADMIN role · Homeserver: {serverName}', { serverName })}</p>
           </div>
         </div>
 
@@ -344,10 +349,10 @@ function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSucce
         )}
 
         <form onSubmit={handleSubmit}>
-          <FormGroup label="管理员账号">
+          <FormGroup label={t('Admin Username')}>
             <InputGroup
               leftIcon="user"
-              placeholder={`输入用户名或 @user:${serverName}`}
+              placeholder={t('Enter username or @user:{server}', { server: serverName })}
               size="large"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -355,11 +360,11 @@ function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSucce
             />
           </FormGroup>
 
-          <FormGroup label="密码">
+          <FormGroup label={t('Password')}>
             <InputGroup
               leftIcon="lock"
               type="password"
-              placeholder="请输入密码"
+              placeholder={t('Enter password')}
               size="large"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -373,13 +378,13 @@ function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSucce
             size="large"
             loading={submitting}
             icon="log-in"
-            text="登录管理后台"
+            text={t('Log in to Admin Console')}
           />
         </form>
 
         <div className="admin-auth-footer">
-          <span>所有管理请求均受 Bearer 鉴权与审计保护</span>
-          <a href="/">前往 IM 客户端</a>
+          <span>{t('All admin requests are protected by Bearer auth and auditing')}</span>
+          <a href="/">{t('Go to IM Client')}</a>
         </div>
       </Card>
     </div>
@@ -389,6 +394,7 @@ function LoginPage({ bootstrapInfo, initialUsername, bannerMessage, onLoginSucce
 // ==================== Overview Tab ====================
 
 function OverviewPanel({ token, onAuthExpired, notify }) {
+  const { t } = useL10n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -402,7 +408,7 @@ function OverviewPanel({ token, onAuthExpired, notify }) {
         onAuthExpired();
         return;
       }
-      notify(err.message || '加载系统概览失败', Intent.DANGER, 'error');
+      notify(err.message || t('Failed to load system overview'), Intent.DANGER, 'error');
     } finally {
       setLoading(false);
     }
@@ -424,8 +430,8 @@ function OverviewPanel({ token, onAuthExpired, notify }) {
     return (
       <NonIdealState
         icon="dashboard"
-        title="无法获取系统概览"
-        action={<Button icon="refresh" onClick={load} text="重试" />}
+        title={t('Unable to load system overview')}
+        action={<Button icon="refresh" onClick={load} text={t('Retry')} />}
       />
     );
   }
@@ -433,74 +439,74 @@ function OverviewPanel({ token, onAuthExpired, notify }) {
   return (
     <div>
       <div className="admin-section-header">
-        <h2 className="admin-section-title">系统运行概览</h2>
-        <Button icon="refresh" loading={loading} onClick={load} text="刷新数据" />
+        <h2 className="admin-section-title">{t('System Overview')}</h2>
+        <Button icon="refresh" loading={loading} onClick={load} text={t('Refresh Data')} />
       </div>
 
       <div className="admin-kpi-grid">
         <Card elevation={Elevation.ONE} className="admin-kpi-card">
           <div className="admin-kpi-label">
-            <span>企业账号总数</span>
+            <span>{t('Total Enterprise Accounts')}</span>
             <Icon icon="people" intent={Intent.PRIMARY} />
           </div>
           <div className="admin-kpi-value">{data.users?.total ?? 0}</div>
           <div className="admin-kpi-sub">
-            活跃 {data.users?.active ?? 0} · 禁用 {data.users?.disabled ?? 0} · 管理员 {data.users?.admins ?? 0}
+            {t('Active {active} · Disabled {disabled} · Admins {admins}', { active: data.users?.active ?? 0, disabled: data.users?.disabled ?? 0, admins: data.users?.admins ?? 0 })}
           </div>
         </Card>
 
         <Card elevation={Elevation.ONE} className="admin-kpi-card">
           <div className="admin-kpi-label">
-            <span>在线设备与长轮询</span>
+            <span>{t('Online Devices & Long Polling')}</span>
             <Icon icon="desktop" intent={Intent.SUCCESS} />
           </div>
           <div className="admin-kpi-value">{data.devices?.total ?? 0}</div>
           <div className="admin-kpi-sub">
-            有效 Token {data.devices?.active_tokens ?? 0} · 本节点活跃 /sync {data.runtime?.active_sync_longpolls ?? 0}
+            {t('Valid tokens {tokens} · Active /sync on this node {syncs}', { tokens: data.devices?.active_tokens ?? 0, syncs: data.runtime?.active_sync_longpolls ?? 0 })}
           </div>
         </Card>
 
         <Card elevation={Elevation.ONE} className="admin-kpi-card">
           <div className="admin-kpi-label">
-            <span>会话房间与事件量</span>
+            <span>{t('Rooms & Events')}</span>
             <Icon icon="chat" intent={Intent.PRIMARY} />
           </div>
           <div className="admin-kpi-value">{data.rooms?.total ?? 0}</div>
           <div className="admin-kpi-sub">
-            单聊 {data.rooms?.direct ?? 0} / 群聊 {data.rooms?.group ?? 0} · 热事件 {data.events?.hot_count ?? 0} / 归档 {data.events?.archived_count ?? 0}
+            {t('DM {direct} / Group {group} · Hot events {hot} / Archived {archived}', { direct: data.rooms?.direct ?? 0, group: data.rooms?.group ?? 0, hot: data.events?.hot_count ?? 0, archived: data.events?.archived_count ?? 0 })}
           </div>
         </Card>
 
         <Card elevation={Elevation.ONE} className="admin-kpi-card">
           <div className="admin-kpi-label">
-            <span>媒体存储与安全审计</span>
+            <span>{t('Media Storage & Security Audit')}</span>
             <Icon icon="shield" intent={Intent.WARNING} />
           </div>
           <div className="admin-kpi-value">{formatBytes(data.media?.total_bytes)}</div>
           <div className="admin-kpi-sub">
-            媒体文件 {data.media?.file_count ?? 0} 个 · 近 24h 审计 {data.audit?.last_24h_logs ?? 0} / 总计 {data.audit?.total_logs ?? 0}
+            {t('Media files {files} · Last 24h audit {recent} / Total {total}', { files: data.media?.file_count ?? 0, recent: data.audit?.last_24h_logs ?? 0, total: data.audit?.total_logs ?? 0 })}
           </div>
         </Card>
       </div>
 
       <Card elevation={Elevation.ONE}>
         <div className="admin-section-header" style={{ marginBottom: '12px' }}>
-          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>集群与安全策略状态</h3>
+          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>{t('Cluster & Security Policy Status')}</h3>
           <Tag intent={data.runtime?.cluster_mode === 'hazelcast' ? Intent.SUCCESS : Intent.NONE} minimal>
-            模式: {data.runtime?.cluster_mode || 'local'}
+            {t('Mode: {mode}', { mode: data.runtime?.cluster_mode || 'local' })}
           </Tag>
         </div>
         <div className="admin-runtime-grid">
           <div className="admin-runtime-item">
-            <div className="admin-runtime-key">Homeserver 域名</div>
+            <div className="admin-runtime-key">{t('Homeserver Domain')}</div>
             <div className="admin-runtime-val admin-mono">{data.runtime?.server_name}</div>
           </div>
           <div className="admin-runtime-item">
-            <div className="admin-runtime-key">当前节点 ID</div>
+            <div className="admin-runtime-key">{t('Current Node ID')}</div>
             <div className="admin-runtime-val admin-mono">{data.runtime?.node_id}</div>
           </div>
           <div className="admin-runtime-item">
-            <div className="admin-runtime-key">集群 Leader 节点</div>
+            <div className="admin-runtime-key">{t('Cluster Leader Node')}</div>
             <div className="admin-runtime-val">
               <Tag intent={data.runtime?.cluster_leader ? Intent.SUCCESS : Intent.NONE} minimal>
                 {data.runtime?.cluster_leader ? 'Leader' : 'Member'}
@@ -508,26 +514,26 @@ function OverviewPanel({ token, onAuthExpired, notify }) {
             </div>
           </div>
           <div className="admin-runtime-item">
-            <div className="admin-runtime-key">1v1 单聊自动入房 (dm-auto-join)</div>
+            <div className="admin-runtime-key">{t('1v1 DM auto-join (dm-auto-join)')}</div>
             <div className="admin-runtime-val">
               <Tag intent={data.runtime?.dm_auto_join ? Intent.PRIMARY : Intent.NONE} minimal>
-                {data.runtime?.dm_auto_join ? '已开启 (自动 join)' : '已关闭 (标准 invite)'}
+                {data.runtime?.dm_auto_join ? t('Enabled (auto join)') : t('Disabled (standard invite)')}
               </Tag>
             </div>
           </div>
           <div className="admin-runtime-item">
-            <div className="admin-runtime-key">群聊自动入房 (group-auto-join)</div>
+            <div className="admin-runtime-key">{t('Group auto-join (group-auto-join)')}</div>
             <div className="admin-runtime-val">
               <Tag intent={data.runtime?.group_auto_join ? Intent.PRIMARY : Intent.NONE} minimal>
-                {data.runtime?.group_auto_join ? '已开启 (免点接受)' : '已关闭 (标准 invite)'}
+                {data.runtime?.group_auto_join ? t('Enabled (auto accept)') : t('Disabled (standard invite)')}
               </Tag>
             </div>
           </div>
           <div className="admin-runtime-item">
-            <div className="admin-runtime-key">开放自助注册 (registration-enabled)</div>
+            <div className="admin-runtime-key">{t('Open self-registration (registration-enabled)')}</div>
             <div className="admin-runtime-val">
               <Tag intent={data.runtime?.registration_enabled ? Intent.WARNING : Intent.SUCCESS} minimal>
-                {data.runtime?.registration_enabled ? '已开放' : '已关闭（仅管理员建号）'}
+                {data.runtime?.registration_enabled ? t('Open') : t('Closed (admin-only creation)')}
               </Tag>
             </div>
           </div>
@@ -540,6 +546,7 @@ function OverviewPanel({ token, onAuthExpired, notify }) {
 // ==================== Users Management Tab ====================
 
 function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
+  const { t, lang } = useL10n();
   const minPwdLen = adminMe?.password_min_length || 6;
   const serverName = adminMe?.server_name || 'im.local';
 
@@ -598,7 +605,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
         onAuthExpired();
         return;
       }
-      notify(err.message || '加载用户列表失败', Intent.DANGER, 'error');
+      notify(err.message || t('Failed to load user list'), Intent.DANGER, 'error');
     } finally {
       setLoading(false);
     }
@@ -618,15 +625,15 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
     e.preventDefault();
     const cleanUser = createForm.username.trim().toLowerCase();
     if (!USERNAME_REGEX.test(cleanUser)) {
-      notify('用户名须为 3-64 位小写字母、数字或 . _ = -', Intent.WARNING, 'warning-sign');
+      notify(t('Username must be 3-64 lowercase letters, digits, or . _ = -'), Intent.WARNING, 'warning-sign');
       return;
     }
     if (createForm.password.length < minPwdLen) {
-      notify(`密码长度不能少于 ${minPwdLen} 位`, Intent.WARNING, 'warning-sign');
+      notify(t('Password must be at least {min} characters', { min: minPwdLen }), Intent.WARNING, 'warning-sign');
       return;
     }
     if (createForm.password !== createForm.confirmPassword) {
-      notify('两次输入的密码不一致', Intent.WARNING, 'warning-sign');
+      notify(t('The two passwords do not match'), Intent.WARNING, 'warning-sign');
       return;
     }
 
@@ -639,13 +646,13 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
         department: createForm.department.trim(),
         role: createForm.role
       });
-      notify(`已创建用户 ${res.user_id}`, Intent.SUCCESS, 'tick-circle');
+      notify(t('Created user {id}', { id: res.user_id }), Intent.SUCCESS, 'tick-circle');
       setCreateOpen(false);
       setCreateForm({ username: '', displayName: '', department: '', role: 'USER', password: '', confirmPassword: '' });
       loadUsers();
     } catch (err) {
       if (err.status === 401) return onAuthExpired();
-      notify(err.message || '创建用户失败', Intent.DANGER, 'error');
+      notify(err.message || t('Failed to create user'), Intent.DANGER, 'error');
     } finally {
       setCreateBusy(false);
     }
@@ -672,12 +679,12 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
         role: editForm.role,
         disabled: editForm.disabled
       });
-      notify(`已更新用户 ${editUser.user_id}`, Intent.SUCCESS, 'tick-circle');
+      notify(t('Updated user {id}', { id: editUser.user_id }), Intent.SUCCESS, 'tick-circle');
       setEditUser(null);
       loadUsers();
     } catch (err) {
       if (err.status === 401) return onAuthExpired();
-      notify(err.message || '更新用户失败', Intent.DANGER, 'error');
+      notify(err.message || t('Failed to update user'), Intent.DANGER, 'error');
     } finally {
       setEditBusy(false);
     }
@@ -696,8 +703,8 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
       });
       notify(
         nextDisabled
-          ? `已禁用 ${toggleConfirmUser.user_id} 并吊销其全端设备与令牌`
-          : `已重新启用 ${toggleConfirmUser.user_id}`,
+          ? t('Disabled {id} and revoked all their devices and tokens', { id: toggleConfirmUser.user_id })
+          : t('Re-enabled {id}', { id: toggleConfirmUser.user_id }),
         Intent.SUCCESS,
         'tick-circle'
       );
@@ -705,7 +712,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
       loadUsers();
     } catch (err) {
       if (err.status === 401) return onAuthExpired();
-      notify(err.message || '操作失败', Intent.DANGER, 'error');
+      notify(err.message || t('Operation failed'), Intent.DANGER, 'error');
     } finally {
       setToggleBusy(false);
     }
@@ -715,11 +722,11 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
     e.preventDefault();
     if (!resetTarget) return;
     if (resetForm.newPassword.length < minPwdLen) {
-      notify(`新密码长度不能少于 ${minPwdLen} 位`, Intent.WARNING, 'warning-sign');
+      notify(t('New password must be at least {min} characters', { min: minPwdLen }), Intent.WARNING, 'warning-sign');
       return;
     }
     if (resetForm.newPassword !== resetForm.confirmPassword) {
-      notify('两次输入的新密码不一致', Intent.WARNING, 'warning-sign');
+      notify(t('The two new passwords do not match'), Intent.WARNING, 'warning-sign');
       return;
     }
     setResetBusy(true);
@@ -728,13 +735,13 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
         newPassword: resetForm.newPassword,
         logoutDevices: resetForm.logoutDevices
       });
-      notify(`已重置 ${resetTarget.user_id} 的密码`, Intent.SUCCESS, 'tick-circle');
+      notify(t('Reset password for {id}', { id: resetTarget.user_id }), Intent.SUCCESS, 'tick-circle');
       setResetTarget(null);
       setResetForm({ newPassword: '', confirmPassword: '', logoutDevices: true });
       loadUsers();
     } catch (err) {
       if (err.status === 401) return onAuthExpired();
-      notify(err.message || '重置密码失败', Intent.DANGER, 'error');
+      notify(err.message || t('Failed to reset password'), Intent.DANGER, 'error');
     } finally {
       setResetBusy(false);
     }
@@ -743,11 +750,11 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
   const handleUnlock = async (userId) => {
     try {
       await adminApi.unlockUser(token, userId);
-      notify(`已解除 ${userId} 的防爆破登录锁定`, Intent.SUCCESS, 'unlock');
+      notify(t('Cleared brute-force login lock for {id}', { id: userId }), Intent.SUCCESS, 'unlock');
       loadUsers();
     } catch (err) {
       if (err.status === 401) return onAuthExpired();
-      notify(err.message || '解锁失败', Intent.DANGER, 'error');
+      notify(err.message || t('Failed to unlock'), Intent.DANGER, 'error');
     }
   };
 
@@ -760,7 +767,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
       setUserDevices(res.devices || []);
     } catch (err) {
       if (err.status === 401) return onAuthExpired();
-      notify(err.message || '加载设备列表失败', Intent.DANGER, 'error');
+      notify(err.message || t('Failed to load device list'), Intent.DANGER, 'error');
     } finally {
       setDevicesLoading(false);
     }
@@ -770,13 +777,13 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
     if (!deviceDrawerUser) return;
     try {
       await adminApi.revokeUserDevice(token, deviceDrawerUser.user_id, deviceId);
-      notify(`已吊销设备 ${deviceId}`, Intent.SUCCESS, 'tick-circle');
+      notify(t('Revoked device {id}', { id: deviceId }), Intent.SUCCESS, 'tick-circle');
       const res = await adminApi.getUserDevices(token, deviceDrawerUser.user_id);
       setUserDevices(res.devices || []);
       loadUsers();
     } catch (err) {
       if (err.status === 401) return onAuthExpired();
-      notify(err.message || '吊销设备失败', Intent.DANGER, 'error');
+      notify(err.message || t('Failed to revoke device'), Intent.DANGER, 'error');
     }
   };
 
@@ -786,15 +793,15 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
   return (
     <div>
       <div className="admin-section-header">
-        <h2 className="admin-section-title">用户与权限管理</h2>
-        <Button intent={Intent.PRIMARY} icon="new-person" text="新建用户" onClick={() => setCreateOpen(true)} />
+        <h2 className="admin-section-title">{t('Users & Permissions')}</h2>
+        <Button intent={Intent.PRIMARY} icon="new-person" text={t('New User')} onClick={() => setCreateOpen(true)} />
       </div>
 
       <form className="admin-toolbar admin-toolbar-sticky" onSubmit={handleSearchSubmit}>
         <InputGroup
           className="admin-toolbar-grow"
           leftIcon="search"
-          placeholder="搜索账号、显示名称或部门..."
+          placeholder={t('Search username, display name, or department...')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           rightElement={
@@ -819,9 +826,9 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
             setPage(0);
           }}
           options={[
-            { value: '', label: '全部状态' },
-            { value: 'false', label: '正常启用' },
-            { value: 'true', label: '已禁用' }
+            { value: '', label: t('All statuses') },
+            { value: 'false', label: t('Active') },
+            { value: 'true', label: t('Disabled') }
           ]}
         />
 
@@ -832,14 +839,14 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
             setPage(0);
           }}
           options={[
-            { value: '', label: '全部角色' },
-            { value: 'ADMIN', label: '管理员 (ADMIN)' },
-            { value: 'USER', label: '普通员工 (USER)' }
+            { value: '', label: t('All roles') },
+            { value: 'ADMIN', label: t('Admin (ADMIN)') },
+            { value: 'USER', label: t('Employee (USER)') }
           ]}
         />
 
-        <Button type="submit" intent={Intent.PRIMARY} icon="search" text="查询" />
-        <Button icon="refresh" loading={loading} onClick={loadUsers} text="刷新" />
+        <Button type="submit" intent={Intent.PRIMARY} icon="search" text={t('Search')} />
+        <Button icon="refresh" loading={loading} onClick={loadUsers} text={t('Refresh')} />
       </form>
 
       <Card elevation={Elevation.ONE} className="admin-table-card">
@@ -850,20 +857,20 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
             </div>
           ) : users.length === 0 ? (
             <div style={{ padding: '42px 16px' }}>
-              <NonIdealState icon="people" title="未找到匹配的用户" description="请调整搜索条件或点击右上角新建用户。" />
+              <NonIdealState icon="people" title={t('No matching users')} description={t('Adjust search criteria or click New User in the top right.')} />
             </div>
           ) : (
             <HTMLTable bordered striped interactive className="admin-table">
               <thead>
                 <tr>
                   <th>Matrix User ID</th>
-                  <th>显示名称</th>
-                  <th>部门</th>
-                  <th>角色</th>
-                  <th>状态</th>
-                  <th>活跃设备</th>
-                  <th>创建时间</th>
-                  <th style={{ width: '320px' }}>操作</th>
+                  <th>{t('Display Name')}</th>
+                  <th>{t('Department')}</th>
+                  <th>{t('Role')}</th>
+                  <th>{t('Status')}</th>
+                  <th>{t('Active Devices')}</th>
+                  <th>{t('Created At')}</th>
+                  <th style={{ width: '320px' }}>{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -875,12 +882,12 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                         {u.user_id}
                         {isSelf && (
                           <Tag intent={Intent.PRIMARY} minimal style={{ marginLeft: '6px' }}>
-                            当前
+                            {t('Current')}
                           </Tag>
                         )}
                       </td>
                       <td>{u.display_name || '-'}</td>
-                      <td>{u.department || <span className="admin-muted">未分配</span>}</td>
+                      <td>{u.department || <span className="admin-muted">{t('Unassigned')}</span>}</td>
                       <td>
                         <Tag intent={u.role === 'ADMIN' ? Intent.PRIMARY : Intent.NONE} minimal>
                           {u.role}
@@ -889,11 +896,11 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                       <td>
                         <div className="admin-status-tags">
                           <Tag intent={u.disabled ? Intent.DANGER : Intent.SUCCESS} minimal>
-                            {u.disabled ? '已禁用' : '正常'}
+                            {u.disabled ? t('Disabled') : t('Active')}
                           </Tag>
                           {u.locked && (
-                            <Tag intent={Intent.WARNING} icon="lock" title={`剩余 ${formatRemainingMs(u.lockout_remaining_ms)}`}>
-                              已锁定
+                            <Tag intent={Intent.WARNING} icon="lock" title={t('Remaining {time}', { time: formatRemainingMs(u.lockout_remaining_ms, t) })}>
+                              {t('Locked')}
                             </Tag>
                           )}
                         </div>
@@ -903,18 +910,18 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                           variant="minimal"
                           size="small"
                           icon="desktop"
-                          text={`${u.device_count ?? 0} 台`}
+                          text={t('{count} devices', { count: u.device_count ?? 0 })}
                           onClick={() => openDevicesDrawer(u)}
                         />
                       </td>
-                      <td className="admin-muted">{formatDateTime(u.created_at)}</td>
+                      <td className="admin-muted">{formatDateTime(u.created_at, lang)}</td>
                       <td>
                         <ButtonGroup minimal>
-                          <Button size="small" icon="edit" text="编辑" onClick={() => openEditDialog(u)} />
+                          <Button size="small" icon="edit" text={t('Edit')} onClick={() => openEditDialog(u)} />
                           <Button
                             size="small"
                             icon="key"
-                            text="重置密码"
+                            text={t('Reset Password')}
                             onClick={() => {
                               setResetTarget(u);
                               setResetForm({ newPassword: '', confirmPassword: '', logoutDevices: true });
@@ -924,7 +931,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                             size="small"
                             icon="unlock"
                             intent={u.locked ? Intent.WARNING : Intent.NONE}
-                            text="解锁"
+                            text={t('Unlock')}
                             onClick={() => handleUnlock(u.user_id)}
                           />
                           <Button
@@ -932,8 +939,8 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                             disabled={isSelf}
                             icon={u.disabled ? 'tick-circle' : 'ban-circle'}
                             intent={u.disabled ? Intent.SUCCESS : Intent.DANGER}
-                            text={u.disabled ? '启用' : '禁用'}
-                            title={isSelf ? '不能禁用当前管理员自身' : undefined}
+                            text={u.disabled ? t('Enable') : t('Disable')}
+                            title={isSelf ? t('Cannot disable the current admin account') : undefined}
                             onClick={() => setToggleConfirmUser(u)}
                           />
                         </ButtonGroup>
@@ -948,7 +955,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
 
         <div className="admin-pagination">
           <span>
-            共 <strong>{total}</strong> 名用户 · 第 {page + 1} / {totalPages} 页
+            {t('Total')} <strong>{total}</strong> {t('users · Page {page} / {totalPages}', { page: page + 1, totalPages })}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <HTMLSelect
@@ -958,9 +965,9 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                 setPage(0);
               }}
               options={[
-                { value: 10, label: '10 条/页' },
-                { value: 20, label: '20 条/页' },
-                { value: 50, label: '50 条/页' }
+                { value: 10, label: t('{count} / page', { count: 10 }) },
+                { value: 20, label: t('{count} / page', { count: 20 }) },
+                { value: 50, label: t('{count} / page', { count: 50 }) }
               ]}
             />
             <ButtonGroup>
@@ -975,60 +982,60 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
       <Dialog
         isOpen={createOpen}
         onClose={() => !createBusy && setCreateOpen(false)}
-        title="新建企业用户"
+        title={t('Create Enterprise User')}
         icon="new-person"
         canOutsideClickClose={false}
       >
         <form onSubmit={handleCreateUser}>
           <DialogBody>
             <FormGroup
-              label="用户名"
-              labelInfo="(必填)"
+              label={t('Username')}
+              labelInfo={t('(required)')}
               helperText={
                 createForm.username.trim()
-                  ? `将创建 @${createForm.username.trim().toLowerCase()}:${serverName}`
-                  : '3-64 位小写字母、数字或 . _ = -'
+                  ? t('Will create @{user}:{server}', { user: createForm.username.trim().toLowerCase(), server: serverName })
+                  : t('3-64 lowercase letters, digits, or . _ = -')
               }
             >
               <InputGroup
                 leftIcon="user"
-                placeholder="例如: zhangsan"
+                placeholder={t('e.g. zhangsan')}
                 value={createForm.username}
                 onChange={(e) => setCreateForm((f) => ({ ...f, username: e.target.value }))}
               />
             </FormGroup>
 
-            <FormGroup label="显示名称">
+            <FormGroup label={t('Display Name')}>
               <InputGroup
                 leftIcon="id-number"
-                placeholder="例如: 张三"
+                placeholder={t('e.g. Zhang San')}
                 value={createForm.displayName}
                 onChange={(e) => setCreateForm((f) => ({ ...f, displayName: e.target.value }))}
               />
             </FormGroup>
 
-            <FormGroup label="部门">
+            <FormGroup label={t('Department')}>
               <InputGroup
                 leftIcon="office"
-                placeholder="例如: 研发部"
+                placeholder={t('e.g. R&D')}
                 value={createForm.department}
                 onChange={(e) => setCreateForm((f) => ({ ...f, department: e.target.value }))}
               />
             </FormGroup>
 
-            <FormGroup label="角色">
+            <FormGroup label={t('Role')}>
               <HTMLSelect
                 fill
                 value={createForm.role}
                 onChange={(e) => setCreateForm((f) => ({ ...f, role: e.target.value }))}
                 options={[
-                  { value: 'USER', label: '普通用户 (USER)' },
-                  { value: 'ADMIN', label: '管理员 (ADMIN)' }
+                  { value: 'USER', label: t('Regular User (USER)') },
+                  { value: 'ADMIN', label: t('Admin (ADMIN)') }
                 ]}
               />
             </FormGroup>
 
-            <FormGroup label="初始密码" labelInfo={`(至少 ${minPwdLen} 位)`}>
+            <FormGroup label={t('Initial Password')} labelInfo={t('(at least {min} characters)', { min: minPwdLen })}>
               <InputGroup
                 leftIcon="lock"
                 type="password"
@@ -1037,7 +1044,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
               />
             </FormGroup>
 
-            <FormGroup label="确认密码" labelInfo="(必填)">
+            <FormGroup label={t('Confirm Password')} labelInfo={t('(required)')}>
               <InputGroup
                 leftIcon="lock"
                 type="password"
@@ -1049,8 +1056,8 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
           <DialogFooter
             actions={
               <>
-                <Button text="取消" disabled={createBusy} onClick={() => setCreateOpen(false)} />
-                <Button type="submit" intent={Intent.PRIMARY} loading={createBusy} text="创建用户" />
+                <Button text={t('Cancel')} disabled={createBusy} onClick={() => setCreateOpen(false)} />
+                <Button type="submit" intent={Intent.PRIMARY} loading={createBusy} text={t('Create User')} />
               </>
             }
           />
@@ -1061,7 +1068,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
       <Dialog
         isOpen={Boolean(editUser)}
         onClose={() => !editBusy && setEditUser(null)}
-        title={`编辑用户 ${editUser?.user_id || ''}`}
+        title={t('Edit User {id}', { id: editUser?.user_id || '' })}
         icon="edit"
         canOutsideClickClose={false}
       >
@@ -1069,45 +1076,45 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
           <DialogBody>
             {isSelfEditing && (
               <Callout intent={Intent.WARNING} icon="info-sign" style={{ marginBottom: '12px', fontSize: '12px' }}>
-                当前正在编辑你自己的管理员账号，系统禁止管理员自行降级或停用自身。
+                {t('You are editing your own admin account; admins cannot downgrade or disable themselves.')}
               </Callout>
             )}
-            <FormGroup label="显示名称">
+            <FormGroup label={t('Display Name')}>
               <InputGroup
                 value={editForm.displayName}
                 onChange={(e) => setEditForm((f) => ({ ...f, displayName: e.target.value }))}
               />
             </FormGroup>
-            <FormGroup label="部门">
+            <FormGroup label={t('Department')}>
               <InputGroup
                 value={editForm.department}
                 onChange={(e) => setEditForm((f) => ({ ...f, department: e.target.value }))}
               />
             </FormGroup>
-            <FormGroup label="角色">
+            <FormGroup label={t('Role')}>
               <HTMLSelect
                 fill
                 disabled={isSelfEditing}
                 value={editForm.role}
                 onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
                 options={[
-                  { value: 'USER', label: '普通用户 (USER)' },
-                  { value: 'ADMIN', label: '管理员 (ADMIN)' }
+                  { value: 'USER', label: t('Regular User (USER)') },
+                  { value: 'ADMIN', label: t('Admin (ADMIN)') }
                 ]}
               />
             </FormGroup>
             <Switch
               disabled={isSelfEditing}
               checked={editForm.disabled}
-              label="禁用该账号（开启后将立即吊销其全部设备与 Access Token）"
+              label={t('Disable this account (immediately revokes all devices and Access Tokens)')}
               onChange={(e) => setEditForm((f) => ({ ...f, disabled: e.target.checked }))}
             />
           </DialogBody>
           <DialogFooter
             actions={
               <>
-                <Button text="取消" disabled={editBusy} onClick={() => setEditUser(null)} />
-                <Button type="submit" intent={Intent.PRIMARY} loading={editBusy} text="保存修改" />
+                <Button text={t('Cancel')} disabled={editBusy} onClick={() => setEditUser(null)} />
+                <Button type="submit" intent={Intent.PRIMARY} loading={editBusy} text={t('Save Changes')} />
               </>
             }
           />
@@ -1118,13 +1125,13 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
       <Dialog
         isOpen={Boolean(resetTarget)}
         onClose={() => !resetBusy && setResetTarget(null)}
-        title={`重置密码 · ${resetTarget?.user_id || ''}`}
+        title={t('Reset Password · {id}', { id: resetTarget?.user_id || '' })}
         icon="key"
         canOutsideClickClose={false}
       >
         <form onSubmit={handleResetPassword}>
           <DialogBody>
-            <FormGroup label="新密码" labelInfo={`(至少 ${minPwdLen} 位)`}>
+            <FormGroup label={t('New Password')} labelInfo={t('(at least {min} characters)', { min: minPwdLen })}>
               <InputGroup
                 leftIcon="lock"
                 type="password"
@@ -1133,7 +1140,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                 autoFocus
               />
             </FormGroup>
-            <FormGroup label="确认新密码">
+            <FormGroup label={t('Confirm New Password')}>
               <InputGroup
                 leftIcon="lock"
                 type="password"
@@ -1143,15 +1150,15 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
             </FormGroup>
             <Switch
               checked={resetForm.logoutDevices}
-              label="重置后踢出该用户所有已登录设备（同时自动清除登录失败锁定）"
+              label={t('Sign out all logged-in devices after reset (also clears failed-login lock)')}
               onChange={(e) => setResetForm((f) => ({ ...f, logoutDevices: e.target.checked }))}
             />
           </DialogBody>
           <DialogFooter
             actions={
               <>
-                <Button text="取消" disabled={resetBusy} onClick={() => setResetTarget(null)} />
-                <Button type="submit" intent={Intent.WARNING} loading={resetBusy} text="确认重置" />
+                <Button text={t('Cancel')} disabled={resetBusy} onClick={() => setResetTarget(null)} />
+                <Button type="submit" intent={Intent.WARNING} loading={resetBusy} text={t('Confirm Reset')} />
               </>
             }
           />
@@ -1161,8 +1168,8 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
       {/* Enable / Disable Confirm Alert */}
       <Alert
         isOpen={Boolean(toggleConfirmUser)}
-        cancelButtonText="取消"
-        confirmButtonText={toggleConfirmUser?.disabled ? '确认启用' : '确认禁用'}
+        cancelButtonText={t('Cancel')}
+        confirmButtonText={toggleConfirmUser?.disabled ? t('Confirm Enable') : t('Confirm Disable')}
         intent={toggleConfirmUser?.disabled ? Intent.SUCCESS : Intent.DANGER}
         icon={toggleConfirmUser?.disabled ? 'tick-circle' : 'ban-circle'}
         loading={toggleBusy}
@@ -1171,11 +1178,11 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
       >
         {toggleConfirmUser?.disabled ? (
           <p>
-            确定重新启用账号 <strong>{toggleConfirmUser.user_id}</strong> 吗？启用后该用户可重新使用密码登录。
+            {t('Are you sure you want to re-enable account')} <strong>{toggleConfirmUser.user_id}</strong> {t('? This user will be able to log in with their password again.')}
           </p>
         ) : (
           <p>
-            确定禁用账号 <strong>{toggleConfirmUser?.user_id}</strong> 吗？禁用后将<strong>立即吊销其所有设备、Access Token 与 E2EE 一次性密钥</strong>，并阻止新登录。
+            {t('Are you sure you want to disable account')} <strong>{toggleConfirmUser?.user_id}</strong> {t('? Disabling will')} <strong>{t('immediately revoke all their devices, Access Tokens and E2EE one-time keys')}</strong> {t('and block new logins.')}
           </p>
         )}
       </Alert>
@@ -1187,7 +1194,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
         position={Position.RIGHT}
         size={DrawerSize.SMALL}
         icon="desktop"
-        title={`设备管理 · ${deviceDrawerUser?.user_id || ''}`}
+        title={t('Device Management · {id}', { id: deviceDrawerUser?.user_id || '' })}
       >
         <div className="admin-drawer-body">
           {devicesLoading ? (
@@ -1195,7 +1202,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
               <Spinner size={28} />
             </div>
           ) : userDevices.length === 0 ? (
-            <NonIdealState icon="desktop" title="暂无活跃设备" description="该用户当前未登录任何终端设备。" />
+            <NonIdealState icon="desktop" title={t('No active devices')} description={t('This user is not logged in on any device.')} />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {userDevices.map((d) => {
@@ -1209,7 +1216,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                           {d.device_id}
                         </div>
                         <div className="admin-muted" style={{ marginTop: '2px' }}>
-                          {d.display_name || '未命名设备'}
+                          {d.display_name || t('Unnamed Device')}
                         </div>
                       </div>
                       <Button
@@ -1217,28 +1224,28 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                         variant="minimal"
                         intent={Intent.DANGER}
                         icon="trash"
-                        text="踢出"
+                        text={t('Revoke')}
                         disabled={isCurrentAdminDev}
-                        title={isCurrentAdminDev ? '不能吊销当前正在使用的管理会话设备' : '立即吊销该设备与密钥'}
+                        title={isCurrentAdminDev ? t('Cannot revoke the current admin session device') : t('Immediately revoke this device and its keys')}
                         onClick={() => handleRevokeDevice(d.device_id)}
                       />
                     </div>
                     <Divider style={{ margin: '8px 0' }} />
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '6px' }}>
                       <Tag minimal intent={d.has_e2ee_keys ? Intent.SUCCESS : Intent.WARNING}>
-                        {d.has_e2ee_keys ? 'E2EE 公钥已上报' : '无 E2EE 公钥'}
+                        {d.has_e2ee_keys ? t('E2EE public key reported') : t('No E2EE public key')}
                       </Tag>
                       <Tag minimal intent={Intent.NONE}>
-                        有效 Token: {d.active_tokens ?? 0}
+                        {t('Valid tokens: {count}', { count: d.active_tokens ?? 0 })}
                       </Tag>
                       {isCurrentAdminDev && (
                         <Tag minimal intent={Intent.PRIMARY}>
-                          当前管理会话
+                          {t('Current admin session')}
                         </Tag>
                       )}
                     </div>
-                    <div className="admin-muted">最近活跃：{formatDateTime(d.last_seen_ts)}</div>
-                    <div className="admin-muted">创建于：{formatDateTime(d.created_at)}</div>
+                    <div className="admin-muted">{t('Last seen: {time}', { time: formatDateTime(d.last_seen_ts, lang) })}</div>
+                    <div className="admin-muted">{t('Created: {time}', { time: formatDateTime(d.created_at, lang) })}</div>
                   </Card>
                 );
               })}
@@ -1253,6 +1260,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
 // ==================== Audit Logs Tab ====================
 
 function AuditLogsPanel({ token, onAuthExpired, notify }) {
+  const { t, lang } = useL10n();
   const [actor, setActor] = useState('');
   const [action, setAction] = useState('');
   const [outcome, setOutcome] = useState('');
@@ -1284,7 +1292,7 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
         onAuthExpired();
         return;
       }
-      notify(err.message || '加载审计日志失败', Intent.DANGER, 'error');
+      notify(err.message || t('Failed to load audit logs'), Intent.DANGER, 'error');
     } finally {
       setLoading(false);
     }
@@ -1323,14 +1331,14 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
   return (
     <div>
       <div className="admin-section-header">
-        <h2 className="admin-section-title">安全与操作审计日志</h2>
-        <Button icon="refresh" loading={loading} onClick={loadLogs} text="刷新" />
+        <h2 className="admin-section-title">{t('Security & Operation Audit Logs')}</h2>
+        <Button icon="refresh" loading={loading} onClick={loadLogs} text={t('Refresh')} />
       </div>
 
       <form className="admin-toolbar admin-toolbar-sticky" onSubmit={handleFilterSubmit}>
         <InputGroup
           leftIcon="user"
-          placeholder="操作人 (如 admin)"
+          placeholder={t('Actor (e.g. admin)')}
           value={actor}
           onChange={(e) => setActor(e.target.value)}
           style={{ width: '170px' }}
@@ -1339,14 +1347,14 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
         <HTMLSelect
           value={action}
           onChange={(e) => setAction(e.target.value)}
-          options={AUDIT_ACTION_OPTIONS}
+          options={getAuditActionOptions(t)}
         />
 
         <HTMLSelect
           value={outcome}
           onChange={(e) => setOutcome(e.target.value)}
           options={[
-            { value: '', label: '全部结果' },
+            { value: '', label: t('All outcomes') },
             { value: 'SUCCESS', label: 'SUCCESS' },
             { value: 'FAILED', label: 'FAILED' },
             { value: 'DENIED', label: 'DENIED' }
@@ -1355,7 +1363,7 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
 
         <InputGroup
           leftIcon="locate"
-          placeholder="目标 ID (用户/房间/IP)"
+          placeholder={t('Target ID (user/room/IP)')}
           value={target}
           onChange={(e) => setTarget(e.target.value)}
           style={{ width: '180px' }}
@@ -1364,21 +1372,21 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
         <input
           type="datetime-local"
           className="admin-date-input"
-          title="起始时间"
+          title={t('Start time')}
           value={sinceInput}
           onChange={(e) => setSinceInput(e.target.value)}
         />
-        <span className="admin-muted">至</span>
+        <span className="admin-muted">{t('to')}</span>
         <input
           type="datetime-local"
           className="admin-date-input"
-          title="截止时间"
+          title={t('End time')}
           value={untilInput}
           onChange={(e) => setUntilInput(e.target.value)}
         />
 
-        <Button type="submit" intent={Intent.PRIMARY} icon="filter" text="筛选" />
-        <Button icon="reset" text="重置" onClick={handleResetFilters} />
+        <Button type="submit" intent={Intent.PRIMARY} icon="filter" text={t('Filter')} />
+        <Button icon="reset" text={t('Reset')} onClick={handleResetFilters} />
       </form>
 
       <Card elevation={Elevation.ONE} className="admin-table-card">
@@ -1389,29 +1397,29 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
             </div>
           ) : items.length === 0 ? (
             <div style={{ padding: '42px 16px' }}>
-              <NonIdealState icon="history" title="暂无匹配的审计记录" />
+              <NonIdealState icon="history" title={t('No matching audit records')} />
             </div>
           ) : (
             <HTMLTable bordered striped interactive className="admin-table">
               <thead>
                 <tr>
-                  <th>时间</th>
-                  <th>操作人</th>
-                  <th>客户端 IP</th>
-                  <th>动作</th>
-                  <th>目标</th>
-                  <th>结果</th>
-                  <th>详情</th>
+                  <th>{t('Time')}</th>
+                  <th>{t('Actor')}</th>
+                  <th>{t('Client IP')}</th>
+                  <th>{t('Action')}</th>
+                  <th>{t('Target')}</th>
+                  <th>{t('Outcome')}</th>
+                  <th>{t('Details')}</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((item) => (
                   <tr key={item.id} onClick={() => setSelectedLog(item)} style={{ cursor: 'pointer' }}>
                     <td className="admin-muted" style={{ whiteSpace: 'nowrap' }}>
-                      {formatDateTime(item.created_at)}
+                      {formatDateTime(item.created_at, lang)}
                     </td>
                     <td>
-                      <div className="admin-mono">{item.actor_user_id || '(匿名)'}</div>
+                      <div className="admin-mono">{item.actor_user_id || t('(anonymous)')}</div>
                       {item.actor_device_id && <div className="admin-muted admin-mono">{item.actor_device_id}</div>}
                     </td>
                     <td className="admin-mono">{item.client_ip || '-'}</td>
@@ -1438,7 +1446,7 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
                         size="small"
                         variant="minimal"
                         icon="eye-open"
-                        text="查看"
+                        text={t('View')}
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedLog(item);
@@ -1454,7 +1462,7 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
 
         <div className="admin-pagination">
           <span>
-            共 <strong>{total}</strong> 条审计记录 · 第 {page + 1} / {totalPages} 页
+            {t('Total')} <strong>{total}</strong> {t('audit records · Page {page} / {totalPages}', { page: page + 1, totalPages })}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <HTMLSelect
@@ -1464,9 +1472,9 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
                 setPage(0);
               }}
               options={[
-                { value: 25, label: '25 条/页' },
-                { value: 50, label: '50 条/页' },
-                { value: 100, label: '100 条/页' }
+                { value: 25, label: t('{count} / page', { count: 25 }) },
+                { value: 50, label: t('{count} / page', { count: 50 }) },
+                { value: 100, label: t('{count} / page', { count: 100 }) }
               ]}
             />
             <ButtonGroup>
@@ -1484,55 +1492,55 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
         position={Position.RIGHT}
         size={DrawerSize.SMALL}
         icon="history"
-        title="审计记录详情"
+        title={t('Audit Record Details')}
       >
         {selectedLog && (
           <div className="admin-drawer-body">
             <div className="admin-detail-list">
-              <div className="admin-detail-label">审计 ID</div>
+              <div className="admin-detail-label">{t('Audit ID')}</div>
               <div className="admin-detail-val admin-mono">{selectedLog.id}</div>
 
-              <div className="admin-detail-label">发生时间</div>
-              <div className="admin-detail-val">{formatDateTime(selectedLog.created_at)}</div>
+              <div className="admin-detail-label">{t('Timestamp')}</div>
+              <div className="admin-detail-val">{formatDateTime(selectedLog.created_at, lang)}</div>
 
-              <div className="admin-detail-label">操作动作</div>
+              <div className="admin-detail-label">{t('Action')}</div>
               <div className="admin-detail-val">
                 <Tag minimal className="admin-mono">{selectedLog.action}</Tag>
               </div>
 
-              <div className="admin-detail-label">执行结果</div>
+              <div className="admin-detail-label">{t('Outcome')}</div>
               <div className="admin-detail-val">
                 <Tag intent={outcomeIntent(selectedLog.outcome)}>{selectedLog.outcome}</Tag>
               </div>
 
-              <div className="admin-detail-label">操作人</div>
-              <div className="admin-detail-val admin-mono">{selectedLog.actor_user_id || '(匿名)'}</div>
+              <div className="admin-detail-label">{t('Actor')}</div>
+              <div className="admin-detail-val admin-mono">{selectedLog.actor_user_id || t('(anonymous)')}</div>
 
-              <div className="admin-detail-label">操作设备</div>
+              <div className="admin-detail-label">{t('Device')}</div>
               <div className="admin-detail-val admin-mono">{selectedLog.actor_device_id || '-'}</div>
 
-              <div className="admin-detail-label">客户端 IP</div>
+              <div className="admin-detail-label">{t('Client IP')}</div>
               <div className="admin-detail-val admin-mono">{selectedLog.client_ip || '-'}</div>
 
-              <div className="admin-detail-label">目标类型</div>
+              <div className="admin-detail-label">{t('Target Type')}</div>
               <div className="admin-detail-val">{selectedLog.target_type || '-'}</div>
 
-              <div className="admin-detail-label">目标标识</div>
+              <div className="admin-detail-label">{t('Target ID')}</div>
               <div className="admin-detail-val admin-mono">{selectedLog.target_id || '-'}</div>
             </div>
 
             <Divider />
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px' }}>
-              <strong style={{ fontSize: '13px' }}>扩展详情 (detail_json)</strong>
+              <strong style={{ fontSize: '13px' }}>{t('Extended Details (detail_json)')}</strong>
               <Button
                 size="small"
                 variant="minimal"
                 icon="duplicate"
-                text="复制 JSON"
+                text={t('Copy JSON')}
                 onClick={() => {
                   navigator.clipboard?.writeText(JSON.stringify(selectedLog, null, 2));
-                  notify('已复制审计记录 JSON', Intent.PRIMARY, 'clipboard');
+                  notify(t('Copied audit record JSON'), Intent.PRIMARY, 'clipboard');
                 }}
               />
             </div>
@@ -1549,6 +1557,7 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
 // ==================== Rooms Metadata Tab ====================
 
 function RoomsPanel({ token, onAuthExpired, notify }) {
+  const { t, lang } = useL10n();
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -1575,7 +1584,7 @@ function RoomsPanel({ token, onAuthExpired, notify }) {
         onAuthExpired();
         return;
       }
-      notify(err.message || '加载房间列表失败', Intent.DANGER, 'error');
+      notify(err.message || t('Failed to load room list'), Intent.DANGER, 'error');
     } finally {
       setLoading(false);
     }
@@ -1590,12 +1599,12 @@ function RoomsPanel({ token, onAuthExpired, notify }) {
   return (
     <div>
       <div className="admin-section-header">
-        <h2 className="admin-section-title">房间元数据视图</h2>
-        <Button icon="refresh" loading={loading} onClick={loadRooms} text="刷新" />
+        <h2 className="admin-section-title">{t('Room Metadata View')}</h2>
+        <Button icon="refresh" loading={loading} onClick={loadRooms} text={t('Refresh')} />
       </div>
 
       <Callout intent={Intent.NONE} icon="lock" style={{ marginBottom: '14px', fontSize: '12px' }}>
-        端到端加密（E2EE）保护生效中：管理后台仅展示房间统计元数据，不解析也不提供任何加密聊天正文内容。
+        {t('End-to-end encryption (E2EE) is active: the admin console only displays room statistical metadata and does not parse or expose any encrypted chat content.')}
       </Callout>
 
       <form
@@ -1609,7 +1618,7 @@ function RoomsPanel({ token, onAuthExpired, notify }) {
         <InputGroup
           className="admin-toolbar-grow"
           leftIcon="search"
-          placeholder="搜索 Room ID 或创建者..."
+          placeholder={t('Search Room ID or creator...')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -1620,12 +1629,12 @@ function RoomsPanel({ token, onAuthExpired, notify }) {
             setPage(0);
           }}
           options={[
-            { value: '', label: '全部类型' },
-            { value: 'true', label: '1v1 单聊' },
-            { value: 'false', label: '群聊房间' }
+            { value: '', label: t('All types') },
+            { value: 'true', label: t('1v1 DM') },
+            { value: 'false', label: t('Group room') }
           ]}
         />
-        <Button type="submit" intent={Intent.PRIMARY} icon="search" text="查询" />
+        <Button type="submit" intent={Intent.PRIMARY} icon="search" text={t('Search')} />
       </form>
 
       <Card elevation={Elevation.ONE} className="admin-table-card">
@@ -1636,19 +1645,19 @@ function RoomsPanel({ token, onAuthExpired, notify }) {
             </div>
           ) : rooms.length === 0 ? (
             <div style={{ padding: '42px 16px' }}>
-              <NonIdealState icon="chat" title="暂无房间数据" />
+              <NonIdealState icon="chat" title={t('No room data')} />
             </div>
           ) : (
             <HTMLTable bordered striped className="admin-table">
               <thead>
                 <tr>
                   <th>Room ID</th>
-                  <th>类型</th>
-                  <th>创建者</th>
-                  <th>已加入成员</th>
-                  <th>待接受邀请</th>
-                  <th>热表事件数</th>
-                  <th>创建时间</th>
+                  <th>{t('Type')}</th>
+                  <th>{t('Creator')}</th>
+                  <th>{t('Joined Members')}</th>
+                  <th>{t('Pending Invites')}</th>
+                  <th>{t('Hot Events')}</th>
+                  <th>{t('Created At')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1657,14 +1666,14 @@ function RoomsPanel({ token, onAuthExpired, notify }) {
                     <td className="admin-mono">{r.room_id}</td>
                     <td>
                       <Tag minimal intent={r.is_direct ? Intent.PRIMARY : Intent.SUCCESS}>
-                        {r.is_direct ? '单聊' : '群聊'}
+                        {r.is_direct ? t('DM') : t('Group')}
                       </Tag>
                     </td>
                     <td className="admin-mono">{r.creator}</td>
                     <td>{r.joined_count}</td>
                     <td>{r.invited_count}</td>
                     <td>{r.event_count}</td>
-                    <td className="admin-muted">{formatDateTime(r.created_at)}</td>
+                    <td className="admin-muted">{formatDateTime(r.created_at, lang)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1674,7 +1683,7 @@ function RoomsPanel({ token, onAuthExpired, notify }) {
 
         <div className="admin-pagination">
           <span>
-            共 <strong>{total}</strong> 个房间 · 第 {page + 1} / {totalPages} 页
+            {t('Total')} <strong>{total}</strong> {t('rooms · Page {page} / {totalPages}', { page: page + 1, totalPages })}
           </span>
           <ButtonGroup>
             <Button size="small" icon="chevron-left" disabled={page <= 0} onClick={() => setPage((p) => p - 1)} />
@@ -1689,6 +1698,7 @@ function RoomsPanel({ token, onAuthExpired, notify }) {
 // ==================== Root Admin Application ====================
 
 export default function AdminApp() {
+  const { t } = useL10n();
   const [stage, setStage] = useState('checking'); // 'checking' | 'setup' | 'login' | 'console'
   const [bootstrapInfo, setBootstrapInfo] = useState(null);
   const [bootError, setBootError] = useState('');
@@ -1742,7 +1752,7 @@ export default function AdminApp() {
 
       setStage('login');
     } catch (err) {
-      setBootError(err.message || '无法连接后端服务');
+      setBootError(err.message || t('Cannot connect to backend service'));
     }
   }, []);
 
@@ -1757,7 +1767,7 @@ export default function AdminApp() {
     replaceAdminUrl('/admin');
     setLoginBanner('');
     setStage('login');
-    notify('管理员登录会话已过期，请重新登录', Intent.WARNING, 'warning-sign');
+    notify(t('Admin login session expired; please log in again'), Intent.WARNING, 'warning-sign');
   }, [notify]);
 
   const handleLogout = async () => {
@@ -1771,7 +1781,7 @@ export default function AdminApp() {
     if (curToken) {
       adminApi.logout(curToken).catch(() => { });
     }
-    notify('已安全退出管理后台', Intent.PRIMARY, 'log-out');
+    notify(t('Signed out of the admin console'), Intent.PRIMARY, 'log-out');
   };
 
   let content;
@@ -1782,15 +1792,15 @@ export default function AdminApp() {
           {bootError ? (
             <NonIdealState
               icon="offline"
-              title="连接服务端失败"
+              title={t('Failed to connect to server')}
               description={bootError}
-              action={<Button intent={Intent.PRIMARY} icon="refresh" text="重新检测" onClick={initFlow} />}
+              action={<Button intent={Intent.PRIMARY} icon="refresh" text={t('Retry')} onClick={initFlow} />}
             />
           ) : (
             <div style={{ padding: '24px 0' }}>
               <Spinner size={36} />
               <p style={{ marginTop: '14px', color: '#5f6b7c', fontSize: '13px' }}>
-                正在检测系统管理员初始化状态...
+                {t('Checking admin initialization status...')}
               </p>
             </div>
           )}
@@ -1804,7 +1814,7 @@ export default function AdminApp() {
         onSetupComplete={(createdUsername) => {
           setBootstrapInfo((prev) => ({ ...(prev || {}), initialized: true }));
           setLoginPrefillUser(createdUsername);
-          setLoginBanner(`管理员账号 "${createdUsername}" 创建成功，请使用该账号登录管理后台。`);
+          setLoginBanner(t('Admin account "{name}" created successfully. Use it to log in to the admin console.', { name: createdUsername }));
           replaceAdminUrl('/admin');
           setStage('login');
         }}
@@ -1822,7 +1832,7 @@ export default function AdminApp() {
           setLoginBanner('');
           replaceAdminUrl('/admin');
           setStage('console');
-          notify(`欢迎回来，${profile.display_name || profile.user_id}`, Intent.SUCCESS, 'tick-circle');
+          notify(t('Welcome back, {name}', { name: profile.display_name || profile.user_id }), Intent.SUCCESS, 'tick-circle');
         }}
       />
     );
@@ -1834,7 +1844,7 @@ export default function AdminApp() {
           <NavbarGroup align={Alignment.START}>
             <NavbarHeading className="admin-navbar-brand">
               <img src="/assets/logo.png" alt="Logo" className="admin-navbar-logo" />
-              <span>Enterprise IM 管理后台</span>
+              <span>{t('Enterprise IM Admin Console')}</span>
             </NavbarHeading>
             <NavbarDivider />
             <Tabs
@@ -1843,10 +1853,10 @@ export default function AdminApp() {
               onChange={(tabId) => setActiveTab(String(tabId))}
               large={false}
             >
-              <Tab id="overview" title="系统概览" icon="dashboard" />
-              <Tab id="users" title="用户管理" icon="people" />
-              <Tab id="audit" title="审计日志" icon="history" />
-              <Tab id="rooms" title="房间视图" icon="chat" />
+              <Tab id="overview" title={t('System Overview')} icon="dashboard" />
+              <Tab id="users" title={t('Users')} icon="people" />
+              <Tab id="audit" title={t('Audit Logs')} icon="history" />
+              <Tab id="rooms" title={t('Rooms')} icon="chat" />
             </Tabs>
           </NavbarGroup>
 
@@ -1854,8 +1864,8 @@ export default function AdminApp() {
             <Tag intent={Intent.PRIMARY} minimal icon="user">
               {adminMe?.display_name || adminMe?.username} ({adminMe?.user_id})
             </Tag>
-            <Button variant="minimal" size="small" icon="chat" text="IM 客户端" onClick={() => window.open('/', '_blank', 'noopener,noreferrer')} />
-            <Button variant="minimal" size="small" intent={Intent.DANGER} icon="log-out" text="退出" onClick={handleLogout} />
+            <Button variant="minimal" size="small" icon="chat" text={t('IM Client')} onClick={() => window.open('/', '_blank', 'noopener,noreferrer')} />
+            <Button variant="minimal" size="small" intent={Intent.DANGER} icon="log-out" text={t('Log out')} onClick={handleLogout} />
           </NavbarGroup>
         </Navbar>
 

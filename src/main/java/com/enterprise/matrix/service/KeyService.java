@@ -1,10 +1,12 @@
 package com.enterprise.matrix.service;
 
 import com.enterprise.matrix.config.AuthContext;
+import com.enterprise.matrix.config.L10n;
 import com.enterprise.matrix.config.MatrixException;
 import com.enterprise.matrix.config.HazelcastConfig;
 import com.enterprise.matrix.config.MatrixProperties;
 import com.enterprise.matrix.config.MatrixUiaaException;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -38,6 +40,7 @@ public class KeyService {
     private final MatrixCryptoUtil cryptoUtil;
     private final ClusterSupport cluster;
     private final AuditService auditService;
+    private final L10n l10n;
     private final int keyCountTtlSeconds;
     private final TransactionTemplate txTemplate;
 
@@ -49,6 +52,7 @@ public class KeyService {
             MatrixCryptoUtil cryptoUtil,
             ClusterSupport cluster,
             AuditService auditService,
+            L10n l10n,
             MatrixProperties props,
             PlatformTransactionManager transactionManager
     ) {
@@ -59,6 +63,7 @@ public class KeyService {
         this.cryptoUtil = cryptoUtil;
         this.cluster = cluster;
         this.auditService = auditService;
+        this.l10n = l10n;
         this.keyCountTtlSeconds = props.cache().keyCountTtlSeconds();
         this.txTemplate = new TransactionTemplate(transactionManager);
         this.txTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -440,7 +445,7 @@ public class KeyService {
 
     private Ed25519KeyEntry validateCrossSigningKeyStructure(String userId, String expectedUsage, JsonNode keyNode) {
         if (!userId.equals(keyNode.path("user_id").asString(""))) {
-            throw MatrixException.badRequest("M_INVALID_PARAM", expectedUsage + " key user_id mismatch");
+            throw MatrixException.badRequest("M_INVALID_PARAM", "{0} key user_id mismatch", expectedUsage);
         }
         boolean hasUsage = false;
         JsonNode usageNode = keyNode.path("usage");
@@ -453,11 +458,11 @@ public class KeyService {
             }
         }
         if (!hasUsage) {
-            throw MatrixException.badRequest("M_INVALID_PARAM", "Missing expected usage '" + expectedUsage + "' in cross-signing key");
+            throw MatrixException.badRequest("M_INVALID_PARAM", "Missing expected usage '{0}' in cross-signing key", expectedUsage);
         }
         Ed25519KeyEntry entry = extractEd25519Key(keyNode);
         if (entry == null || !cryptoUtil.isValidEd25519PublicKey(entry.pubKey())) {
-            throw MatrixException.badRequest("M_INVALID_PARAM", "Missing or invalid Ed25519 public key in " + expectedUsage + " key");
+            throw MatrixException.badRequest("M_INVALID_PARAM", "Missing or invalid Ed25519 public key in {0} key", expectedUsage);
         }
         return entry;
     }
@@ -487,7 +492,7 @@ public class KeyService {
             String knownPub = knownKeys.get(keyId);
             if (knownPub != null) {
                 if (!cryptoUtil.verifyJsonSignature(masterKey, ctx.userId(), keyId, knownPub)) {
-                    throw MatrixException.badRequest("M_INVALID_SIGNATURE", "Invalid Ed25519 signature on master_key for " + keyId);
+                    throw MatrixException.badRequest("M_INVALID_SIGNATURE", "Invalid Ed25519 signature on master_key for {0}", keyId);
                 }
             }
         });
@@ -587,7 +592,7 @@ public class KeyService {
                         String signerUser = signerEntry.getKey();
                         if (!callerUserId.equals(signerUser)) {
                             recordFailure(failures, targetUserId, keyIdOrDeviceId, "M_FORBIDDEN",
-                                    "Cannot upload signatures on behalf of another user: " + signerUser);
+                                    "Cannot upload signatures on behalf of another user: {0}", signerUser);
                             failed = true;
                             break;
                         }
@@ -603,13 +608,13 @@ public class KeyService {
                             String pubKey = callerEd25519Keys.get(signerKeyId);
                             if (pubKey == null) {
                                 recordFailure(failures, targetUserId, keyIdOrDeviceId, "M_INVALID_SIGNATURE",
-                                        "Unknown signing key: " + signerKeyId);
+                                        "Unknown signing key: {0}", signerKeyId);
                                 failed = true;
                                 break;
                             }
                             if (!cryptoUtil.verifyEd25519(pubKey, canonicalTarget, sigB64)) {
                                 recordFailure(failures, targetUserId, keyIdOrDeviceId, "M_INVALID_SIGNATURE",
-                                        "Ed25519 signature verification failed for " + signerKeyId);
+                                        "Ed25519 signature verification failed for {0}", signerKeyId);
                                 failed = true;
                                 break;
                             }
@@ -644,10 +649,11 @@ public class KeyService {
 
     private void recordFailure(
             Map<String, Map<String, Map<String, Object>>> failures,
-            String userId, String keyId, String errcode, String error
+            String userId, String keyId, String errcode, String error, Object... args
     ) {
+        String localized = l10n.t(LocaleContextHolder.getLocale(), error, args);
         failures.computeIfAbsent(userId, k -> new LinkedHashMap<>())
-                .put(keyId, Map.of("errcode", errcode, "error", error));
+                .put(keyId, Map.of("errcode", errcode, "error", localized));
     }
 
     private Map<String, String> loadUserEd25519PublicKeys(String userId) {

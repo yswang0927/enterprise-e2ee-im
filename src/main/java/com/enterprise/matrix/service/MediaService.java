@@ -54,7 +54,7 @@ public class MediaService {
             throw MatrixException.badRequest("M_BAD_JSON", "Media payload cannot be empty");
         }
         if (data.length > props.maxMediaSizeBytes()) {
-            throw MatrixException.tooLarge("File exceeds maximum allowed size of " + props.maxMediaSizeBytes() + " bytes");
+            throw MatrixException.tooLarge("File exceeds maximum allowed size of {0} bytes", props.maxMediaSizeBytes());
         }
 
         // Enforce per-user storage quota
@@ -122,7 +122,7 @@ public class MediaService {
                 mediaId
         );
         if (rows.isEmpty()) {
-            throw MatrixException.notFound("Media not found: " + mediaId);
+            throw MatrixException.notFound("Media not found: {0}", mediaId);
         }
 
         Map<String, Object> row = rows.getFirst();

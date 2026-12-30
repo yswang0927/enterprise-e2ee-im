@@ -158,7 +158,7 @@ public class EphemeralService {
         }
         String p = (presence == null || presence.isBlank()) ? "online" : presence.trim().toLowerCase(Locale.ROOT);
         if (!VALID_PRESENCE.contains(p)) {
-            throw MatrixException.badRequest("M_INVALID_PARAM", "Invalid presence state: " + p);
+            throw MatrixException.badRequest("M_INVALID_PARAM", "Invalid presence state: {0}", p);
         }
         String cleanMsg = (statusMsg != null && !statusMsg.isBlank()) ? statusMsg : null;
         long now = System.currentTimeMillis();
@@ -268,7 +268,7 @@ public class EphemeralService {
     public void sendReceipt(AuthContext ctx, String roomId, String receiptType, String eventId, String threadId) {
         ensureJoined(roomId, ctx.userId());
         if (receiptType == null || !VALID_RECEIPTS.contains(receiptType)) {
-            throw MatrixException.badRequest("M_INVALID_PARAM", "Unsupported receipt type: " + receiptType);
+            throw MatrixException.badRequest("M_INVALID_PARAM", "Unsupported receipt type: {0}", receiptType);
         }
         long eventStreamId = findEventStreamId(roomId, eventId);
 
@@ -443,7 +443,7 @@ public class EphemeralService {
                 roomId, eventId
         );
         if (rows.isEmpty()) {
-            throw MatrixException.notFound("Event not found in room: " + eventId);
+            throw MatrixException.notFound("Event not found in room: {0}", eventId);
         }
         return rows.getFirst();
     }
@@ -455,7 +455,7 @@ public class EphemeralService {
                 roomId, userId
         );
         if (m.isEmpty() || !"join".equals(m.getFirst())) {
-            throw MatrixException.forbidden("User is not joined to room " + roomId);
+            throw MatrixException.forbidden("User is not joined to room {0}", roomId);
         }
     }
 

@@ -12,6 +12,7 @@ import {
   Tag,
   TagInput
 } from '@blueprintjs/core';
+import { useL10n } from '../l10n';
 
 /**
  * 通用「虚拟化候选列表」选择器，支持单选与多选两种模式。
@@ -36,13 +37,16 @@ export default function VirtualSelect({
   onChange,
   multi = true,
   leftIcon = 'mugshot',
-  placeholder = '搜索...',
-  emptyText = '暂无匹配项',
+  placeholder,
+  emptyText,
   listHeight = 260,
   disabled = false,
   allowClear = true,
   popoverProps = {}
 }) {
+  const { t } = useL10n();
+  placeholder = placeholder ?? t('Search...');
+  emptyText = emptyText ?? t('No matches');
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const popoverRef = useRef(null);
@@ -70,7 +74,7 @@ export default function VirtualSelect({
 
     const map = new Map();
     for (const it of filtered) {
-      const g = groupOf(it) || '未分组';
+      const g = groupOf(it) || t('Ungrouped');
       if (!map.has(g)) map.set(g, []);
       map.get(g).push(it);
     }
@@ -83,7 +87,7 @@ export default function VirtualSelect({
       flat.push(...list);
     }
     return { groups: groupNames, groupCounts: counts, flatItems: flat };
-  }, [items, query]);
+  }, [items, query, t]);
 
   const selectedItems = useMemo(
     () => Array.from(selectedKeys).map((k) => byKey.get(k)).filter(Boolean),
@@ -203,7 +207,7 @@ export default function VirtualSelect({
               size="small"
               variant="minimal"
               icon="cross"
-              title="清空已选"
+              title={t('Clear selection')}
               disabled={disabled}
               onClick={clearAll}
             />

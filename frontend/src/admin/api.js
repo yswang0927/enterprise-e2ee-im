@@ -1,3 +1,5 @@
+import { translate } from '../l10n';
+
 const ADMIN_SESSION_KEY = 'im_admin_session_v1';
 
 export class AdminApiError extends Error {
@@ -59,7 +61,7 @@ async function request(path, { method = 'GET', token = null, body = null } = {})
       body: body !== null ? JSON.stringify(body) : undefined
     });
   } catch (networkErr) {
-    throw new AdminApiError(`无法连接服务端：${networkErr.message || '网络异常'}`, {
+    throw new AdminApiError(translate('Cannot connect to server: {reason}', { reason: networkErr.message || translate('Network error') }), {
       status: 0,
       errcode: 'M_NETWORK_ERROR'
     });
@@ -76,7 +78,7 @@ async function request(path, { method = 'GET', token = null, body = null } = {})
   }
 
   if (!res.ok) {
-    throw new AdminApiError(data?.error || `请求失败 (HTTP ${res.status})`, {
+    throw new AdminApiError(data?.error || translate('Request failed (HTTP {status})', { status: res.status }), {
       status: res.status,
       errcode: data?.errcode || 'M_UNKNOWN',
       retryAfterMs: data?.retry_after_ms ?? null

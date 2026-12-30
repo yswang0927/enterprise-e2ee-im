@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button, Icon, Intent, Tag, Tooltip, Position } from '@blueprintjs/core';
+import { useL10n } from '../l10n';
 
 export default function SidebarNav({
   me,
@@ -15,13 +16,14 @@ export default function SidebarNav({
   onSwitchAccount,
   onLogout
 }) {
+  const { t } = useL10n();
   const initial = (profile?.displayname || me?.userId || '?').replace(/^@/, '').charAt(0).toUpperCase();
   const isOnline = syncState === 'SYNCING' || syncState === 'PREPARED';
 
   return (
     <nav className="wc-rail bp6-dark">
       <div className="wc-rail-top">
-        <Tooltip content={`${profile?.displayname || me?.userId} · 点击查看个人信息`} position={Position.RIGHT}>
+        <Tooltip content={t('{name} · Click to view profile', { name: profile?.displayname || me?.userId })} position={Position.RIGHT}>
           <div
             className="wc-avatar wc-avatar-clickable"
             onClick={onOpenProfile}
@@ -41,11 +43,11 @@ export default function SidebarNav({
           className={`wc-rail-btn ${activeNav === 'messages' ? 'active' : ''}`}
           intent={activeNav === 'messages' ? Intent.PRIMARY : Intent.NONE}
           onClick={() => onSelectNav('messages')}
-          title="消息"
+          title={t('Messages')}
         >
           <div className="wc-rail-btn-inner">
             <Icon icon="chat" size={18} />
-            <span className="wc-rail-label">消息</span>
+            <span className="wc-rail-label">{t('Messages')}</span>
             {totalUnread > 0 && (
               <Tag round intent={Intent.DANGER} className="wc-rail-badge">
                 {totalUnread > 99 ? '99+' : totalUnread}
@@ -59,11 +61,11 @@ export default function SidebarNav({
           className={`wc-rail-btn ${activeNav === 'contacts' ? 'active' : ''}`}
           intent={activeNav === 'contacts' ? Intent.PRIMARY : Intent.NONE}
           onClick={() => onSelectNav('contacts')}
-          title="通讯录"
+          title={t('Contacts')}
         >
           <div className="wc-rail-btn-inner">
             <Icon icon="people" size={18} />
-            <span className="wc-rail-label">通讯录</span>
+            <span className="wc-rail-label">{t('Contacts')}</span>
           </div>
         </Button>
 
@@ -71,11 +73,11 @@ export default function SidebarNav({
           variant="minimal"
           className="wc-rail-btn"
           onClick={onOpenSearch}
-          title="搜索聊天记录 (Ctrl/Cmd + K)"
+          title={t('Search chat history (Ctrl/Cmd + K)')}
         >
           <div className="wc-rail-btn-inner">
             <Icon icon="search" size={18} />
-            <span className="wc-rail-label">搜索</span>
+            <span className="wc-rail-label">{t('Search')}</span>
           </div>
         </Button>
 
@@ -83,11 +85,11 @@ export default function SidebarNav({
           variant="minimal"
           className="wc-rail-btn"
           onClick={onOpenSettings}
-          title="诊断日志"
+          title={t('Diagnostic Logs')}
         >
           <div className="wc-rail-btn-inner">
             <Icon icon="console" size={18} />
-            <span className="wc-rail-label">日志</span>
+            <span className="wc-rail-label">{t('Logs')}</span>
           </div>
         </Button>
       </div>
@@ -98,11 +100,11 @@ export default function SidebarNav({
             variant="minimal"
             className="wc-rail-btn"
             onClick={onSwitchAccount}
-            title="保留当前会话并切换账号"
+            title={t('Keep current session and switch account')}
           >
             <div className="wc-rail-btn-inner">
               <Icon icon="swap-horizontal" size={18} />
-              <span className="wc-rail-label">切换</span>
+              <span className="wc-rail-label">{t('Switch')}</span>
             </div>
           </Button>
         )}
@@ -111,11 +113,11 @@ export default function SidebarNav({
           intent={Intent.DANGER}
           className="wc-rail-btn danger"
           onClick={onLogout}
-          title="退出并清理本设备加密缓存"
+          title={t('Log out and clear local encryption cache')}
         >
           <div className="wc-rail-btn-inner">
             <Icon icon="power" size={18} />
-            <span className="wc-rail-label">退出</span>
+            <span className="wc-rail-label">{t('Log out')}</span>
           </div>
         </Button>
       </div>

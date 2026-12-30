@@ -6,9 +6,12 @@ import '@blueprintjs/icons/lib/css/blueprint-icons.css';
 import "@blueprintjs/select/lib/css/blueprint-select.css";
 import './styles.css';
 import App from './App.jsx';
+import { L10nProvider } from './l10n';
 
 createRoot(document.getElementById('root')).render(
   <BlueprintProvider>
-    <App />
+    <L10nProvider>
+      <App />
+    </L10nProvider>
   </BlueprintProvider>
 );

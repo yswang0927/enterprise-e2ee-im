@@ -674,7 +674,7 @@ public class AuthService {
         String normalized = idUtil.normalizeUserId(targetUserId);
         long exists = queryCount("SELECT COUNT(*) FROM im_users WHERE user_id = ?", normalized);
         if (exists == 0) {
-            throw MatrixException.notFound("User not found: " + normalized);
+            throw MatrixException.notFound("User not found: {0}", normalized);
         }
         long now = System.currentTimeMillis();
         List<Map<String, Object>> devices = jdbc.query("""
@@ -711,7 +711,7 @@ public class AuthService {
         }
         int deleted = jdbc.update("DELETE FROM im_devices WHERE user_id = ? AND device_id = ?", normalized, deviceId);
         if (deleted == 0) {
-            throw MatrixException.notFound("Device not found: " + deviceId);
+            throw MatrixException.notFound("Device not found: {0}", deviceId);
         }
         jdbc.update("DELETE FROM im_access_tokens WHERE user_id = ? AND device_id = ?", normalized, deviceId);
         jdbc.update("DELETE FROM im_one_time_keys WHERE user_id = ? AND device_id = ?", normalized, deviceId);
@@ -791,7 +791,7 @@ public class AuthService {
         String department = body.path("department").asString("");
         String role = body.path("role").asString("USER").trim().toUpperCase(Locale.ROOT);
         if (!VALID_ROLES.contains(role)) {
-            throw MatrixException.badRequest("M_INVALID_PARAM", "Invalid role: " + role);
+            throw MatrixException.badRequest("M_INVALID_PARAM", "Invalid role: {0}", role);
         }
 
         String userId = "@" + username + ":" + idUtil.serverName();
@@ -824,7 +824,7 @@ public class AuthService {
                 normalized
         );
         if (rows.isEmpty()) {
-            throw MatrixException.notFound("User not found: " + normalized);
+            throw MatrixException.notFound("User not found: {0}", normalized);
         }
 
         Map<String, Object> cur = rows.getFirst();
@@ -834,7 +834,7 @@ public class AuthService {
         boolean disabled = body.has("disabled") ? body.path("disabled").asBoolean(false) : Boolean.TRUE.equals(cur.get("disabled"));
 
         if (!VALID_ROLES.contains(role)) {
-            throw MatrixException.badRequest("M_INVALID_PARAM", "Invalid role: " + role);
+            throw MatrixException.badRequest("M_INVALID_PARAM", "Invalid role: {0}", role);
         }
         if (ctx.userId().equals(normalized) && (disabled || !"ADMIN".equals(role))) {
             throw MatrixException.forbidden("Admin cannot disable or demote themselves");
@@ -870,7 +870,7 @@ public class AuthService {
                 passwordEncoder.encode(newPassword), System.currentTimeMillis(), normalized
         );
         if (updated == 0) {
-            throw MatrixException.notFound("User not found: " + normalized);
+            throw MatrixException.notFound("User not found: {0}", normalized);
         }
 
         boolean logoutDevices = body.path("logout_devices").asBoolean(true);
@@ -912,7 +912,7 @@ public class AuthService {
                 normalized
         );
         if (rows.isEmpty()) {
-            throw MatrixException.notFound("User not found: " + normalized);
+            throw MatrixException.notFound("User not found: {0}", normalized);
         }
         return rows.getFirst();
     }
@@ -952,7 +952,7 @@ public class AuthService {
                 displayName, ctx.userId(), deviceId
         );
         if (updated == 0) {
-            throw MatrixException.notFound("Device not found: " + deviceId);
+            throw MatrixException.notFound("Device not found: {0}", deviceId);
         }
     }
 
@@ -1028,7 +1028,7 @@ public class AuthService {
                 ctx.userId(), rId, type
         );
         if (rows.isEmpty()) {
-            throw MatrixException.notFound("Account data not found: " + type);
+            throw MatrixException.notFound("Account data not found: {0}", type);
         }
         return jsonMapper.readTree(rows.getFirst());
     }
@@ -1132,7 +1132,7 @@ public class AuthService {
                 ctx.userId(), filterId
         );
         if (rows.isEmpty()) {
-            throw MatrixException.notFound("Filter not found: " + filterId);
+            throw MatrixException.notFound("Filter not found: {0}", filterId);
         }
         return jsonMapper.readTree(rows.getFirst());
     }

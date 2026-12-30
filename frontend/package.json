@@ -8,7 +8,8 @@
     "build": "vite build",
     "build:electron": "BUILD_TARGET=electron vite build",
     "build:renderer": "BUILD_TARGET=electron vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "extract-l10n": "node scripts/extract-l10n.js"
   },
   "dependencies": {
     "@blueprintjs/core": "^6.22.0",

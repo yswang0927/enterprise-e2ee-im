@@ -201,7 +201,7 @@ public class RoomService {
             TargetAccountState targetState = getTargetAccountState(targetUser);
             if (targetState == TargetAccountState.DISABLED) {
                 if (isDmRoom) {
-                    throw MatrixException.forbidden("Target user is deactivated: " + targetUser);
+                    throw MatrixException.forbidden("Target user is deactivated: {0}", targetUser);
                 }
                 // In group creation, silently skip deactivated accounts so valid colleagues can still form the group
                 continue;
@@ -386,7 +386,7 @@ public class RoomService {
         int actorLevel = getUserPowerLevel(plOpt, roomId, ctx.userId());
         int inviteRequired = getThresholdPowerLevel(plOpt, "invite", 0);
         if (actorLevel < inviteRequired) {
-            throw MatrixException.forbidden("Insufficient power level (" + actorLevel + " < " + inviteRequired + ") to invite users");
+            throw MatrixException.forbidden("Insufficient power level ({0} < {1}) to invite users", actorLevel, inviteRequired);
         }
 
         List<String> targetMem = jdbc.query(
@@ -406,7 +406,7 @@ public class RoomService {
 
         TargetAccountState targetState = getTargetAccountState(target);
         if (targetState == TargetAccountState.DISABLED) {
-            throw MatrixException.forbidden("Target user is deactivated: " + target);
+            throw MatrixException.forbidden("Target user is deactivated: {0}", target);
         }
 
         boolean isDmRoom = isDirectRoom(roomId);
@@ -476,7 +476,7 @@ public class RoomService {
             int targetLevel = getUserPowerLevel(plOpt, roomId, target);
             int kickRequired = getThresholdPowerLevel(plOpt, "kick", 50);
             if (actorLevel < kickRequired) {
-                throw MatrixException.forbidden("Insufficient power level (" + actorLevel + " < " + kickRequired + ") to kick users");
+                throw MatrixException.forbidden("Insufficient power level ({0} < {1}) to kick users", actorLevel, kickRequired);
             }
             if (actorLevel <= targetLevel) {
                 throw MatrixException.forbidden("Cannot kick a user with equal or higher power level");
@@ -813,7 +813,7 @@ public class RoomService {
         }
 
         if (userLevel < requiredLevel) {
-            throw MatrixException.forbidden("Insufficient power level (" + userLevel + " < " + requiredLevel + ") for state event: " + eventType);
+            throw MatrixException.forbidden("Insufficient power level ({0} < {1}) for state event: {2}", userLevel, requiredLevel, eventType);
         }
 
         // Prevent privilege escalation when updating m.room.power_levels
@@ -826,7 +826,7 @@ public class RoomService {
     private void ensureRoomExists(String roomId) {
         Integer cnt = jdbc.queryForObject("SELECT COUNT(*) FROM im_rooms WHERE room_id = ?", Integer.class, roomId);
         if (cnt == null || cnt == 0) {
-            throw MatrixException.notFound("Room not found: " + roomId);
+            throw MatrixException.notFound("Room not found: {0}", roomId);
         }
     }
 
@@ -848,7 +848,7 @@ public class RoomService {
                 int oldVal = (oldPl != null && oldPl.has(field)) ? oldPl.path(field).asInt(defVal) : defVal;
                 int newVal = newPl.has(field) ? newPl.path(field).asInt(defVal) : defVal;
                 if (oldVal != newVal && (oldVal > actorLevel || newVal > actorLevel)) {
-                    throw MatrixException.forbidden("Cannot modify power level threshold '" + field + "' above your own level");
+                    throw MatrixException.forbidden("Cannot modify power level threshold '{0}' above your own level", field);
                 }
             }
         }
@@ -875,7 +875,7 @@ public class RoomService {
             Integer newVal = (newEvents != null && newEvents.has(evKey)) ? newEvents.path(evKey).asInt(0) : null;
             if (!Objects.equals(oldVal, newVal)) {
                 if ((oldVal != null && oldVal > actorLevel) || (newVal != null && newVal > actorLevel)) {
-                    throw MatrixException.forbidden("Cannot modify event power level '" + evKey + "' above your own level");
+                    throw MatrixException.forbidden("Cannot modify event power level '{0}' above your own level", evKey);
                 }
             }
         }
@@ -907,7 +907,7 @@ public class RoomService {
                 roomId, userId
         );
         if (m.isEmpty() || (!"join".equals(m.getFirst()) && !"invite".equals(m.getFirst()))) {
-            throw MatrixException.forbidden("User is not a member of room " + roomId);
+            throw MatrixException.forbidden("User is not a member of room {0}", roomId);
         }
     }
 
@@ -918,7 +918,7 @@ public class RoomService {
                 roomId, userId
         );
         if (m.isEmpty() || !"join".equals(m.getFirst())) {
-            throw MatrixException.forbidden("User is not joined to room " + roomId);
+            throw MatrixException.forbidden("User is not joined to room {0}", roomId);
         }
     }
 
@@ -958,7 +958,7 @@ public class RoomService {
                 LIMIT 1
                 """, roomId, targetEventId);
         if (targetRows.isEmpty()) {
-            throw MatrixException.notFound("Target event not found: " + targetEventId);
+            throw MatrixException.notFound("Target event not found: {0}", targetEventId);
         }
 
         Map<String, Object> target = targetRows.getFirst();
@@ -967,7 +967,7 @@ public class RoomService {
         String targetStateKey = (String) target.get("state_key");
 
         if (targetStateKey != null && UNREDACTABLE_STATE_TYPES.contains(targetType)) {
-            throw MatrixException.forbidden("Cannot redact protected room state event: " + targetType);
+            throw MatrixException.forbidden("Cannot redact protected room state event: {0}", targetType);
         }
 
         Optional<JsonNode> plOpt = getLatestStateContent(roomId, "m.room.power_levels", "");
@@ -980,7 +980,7 @@ public class RoomService {
         } else {
             int redactRequired = getThresholdPowerLevel(plOpt, "redact", 50);
             if (actorLevel < redactRequired) {
-                throw MatrixException.forbidden("Insufficient power level (" + actorLevel + " < " + redactRequired + ") to redact another user's event");
+                throw MatrixException.forbidden("Insufficient power level ({0} < {1}) to redact another user's event", actorLevel, redactRequired);
             }
         }
 
@@ -1061,7 +1061,7 @@ public class RoomService {
                 roomId, eventId
         );
         if (rows.isEmpty()) {
-            throw MatrixException.notFound("Event not found: " + eventId);
+            throw MatrixException.notFound("Event not found: {0}", eventId);
         }
         return rows.getFirst();
     }
@@ -1071,7 +1071,7 @@ public class RoomService {
         ensureJoined(roomId, ctx.userId());
         String sk = stateKey == null ? "" : stateKey;
         return getLatestStateContent(roomId, eventType, sk)
-                .orElseThrow(() -> MatrixException.notFound("State event not found: " + eventType));
+                .orElseThrow(() -> MatrixException.notFound("State event not found: {0}", eventType));
     }
 
     public Map<String, Object> getEventContext(AuthContext ctx, String roomId, String eventId, int limit) {
@@ -1091,7 +1091,7 @@ public class RoomService {
                 roomId, eventId
         );
         if (targetList.isEmpty()) {
-            throw MatrixException.notFound("Event not found: " + eventId);
+            throw MatrixException.notFound("Event not found: {0}", eventId);
         }
         long targetStream = targetStreams.getFirst();
 
@@ -1143,7 +1143,7 @@ public class RoomService {
                 Integer.class, roomId, eventId
         );
         if (exists == null || exists == 0) {
-            throw MatrixException.notFound("Event not found: " + eventId);
+            throw MatrixException.notFound("Event not found: {0}", eventId);
         }
 
         int safeLimit = Math.min(Math.max(limit, 1), 100);
@@ -1211,7 +1211,7 @@ public class RoomService {
                 roomId, ctx.userId()
         );
         if (!m.isEmpty() && "join".equals(m.getFirst())) {
-            throw MatrixException.badRequest("M_UNKNOWN", "User is still joined to room " + roomId);
+            throw MatrixException.badRequest("M_UNKNOWN", "User is still joined to room {0}", roomId);
         }
         jdbc.update(
                 "UPDATE im_room_members SET forgotten = TRUE WHERE room_id = ? AND user_id = ?",

@@ -4,30 +4,31 @@ import { Button, ButtonGroup, Callout, Icon, Intent, NonIdealState, Popover, Pos
 import UserAvatar from './UserAvatar.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
 import { useResizable } from './useResizable.js';
+import { useL10n } from '../l10n';
 
-function formatFriendlyTime(ts) {
+function formatFriendlyTime(ts, lang) {
   if (!ts) return '';
   const d = new Date(Number(ts));
   if (Number.isNaN(d.getTime())) return '';
   const now = new Date();
-  const hm = d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const hm = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
 
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const targetStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const diffDays = Math.round((todayStart - targetStart) / 86_400_000);
 
   if (diffDays === 0) return hm;
-  if (diffDays === 1) return `昨天 ${hm}`;
+  if (diffDays === 1) return `${new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(-1, 'day')} ${hm}`;
   if (d.getFullYear() === now.getFullYear()) {
-    return `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
+    return `${new Intl.DateTimeFormat(lang, { month: 'numeric', day: 'numeric' }).format(d)} ${hm}`;
   }
-  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${hm}`;
+  return `${new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'numeric', day: 'numeric' }).format(d)} ${hm}`;
 }
 
-function formatFullTime(ts) {
+function formatFullTime(ts, lang) {
   if (!ts) return '';
   try {
-    return new Date(Number(ts)).toLocaleString('zh-CN', { hour12: false });
+    return new Date(Number(ts)).toLocaleString(lang, { hour12: false });
   } catch (_) {
     return '';
   }
@@ -84,6 +85,7 @@ export default function ChatPanel({
   onFileSelected,
   onUploadFileDirect
 }) {
+  const { t, lang } = useL10n();
   const [dragOver, setDragOver] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -151,7 +153,7 @@ export default function ChatPanel({
   const startVoiceRecording = async () => {
     setVoiceError('');
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setVoiceError('当前环境不支持麦克风录音');
+      setVoiceError(t('Microphone recording is not supported in this environment'));
       return;
     }
     try {
@@ -189,7 +191,7 @@ export default function ChatPanel({
         const finalType = recorder.mimeType || 'audio/webm';
         const ext = finalType.includes('ogg') ? 'ogg' : 'webm';
         const blob = new Blob(recordChunksRef.current, { type: finalType });
-        const voiceFile = new File([blob], `语音消息-${Date.now()}.${ext}`, { type: finalType });
+        const voiceFile = new File([blob], `${t('Voice message')}-${Date.now()}.${ext}`, { type: finalType });
         await onUploadFileDirect?.(voiceFile);
       };
 
@@ -200,7 +202,7 @@ export default function ChatPanel({
         setRecordSeconds((s) => s + 1);
       }, 1000);
     } catch (err) {
-      setVoiceError(`无法访问麦克风: ${err.message || '请检查系统权限'}`);
+      setVoiceError(t('Cannot access microphone: {reason}', { reason: err.message || t('Please check system permissions') }));
     }
   };
 
@@ -420,10 +422,10 @@ export default function ChatPanel({
             />
             <div className="wc-msg-col mine">
               <div className="wc-msg-author">
-                <span>{myProf.displayName} (本地暂存 Outbox)</span>
+                <span>{myProf.displayName} {t('(Local Outbox)')}</span>
                 {item.createdAt > 0 && (
-                  <span className="wc-msg-time" title={formatFullTime(item.createdAt)}>
-                    {formatFriendlyTime(item.createdAt)}
+                  <span className="wc-msg-time" title={formatFullTime(item.createdAt, lang)}>
+                    {formatFriendlyTime(item.createdAt, lang)}
                   </span>
                 )}
               </div>
@@ -436,14 +438,14 @@ export default function ChatPanel({
                 )}
                 <div className="msg-text">
                   {item.kind === 'file'
-                    ? `📎 [待加密附件] ${item.fileName} (${formatFileSize(item.fileSize)})`
+                    ? t('📎 [Pending encrypted attachment] {name} ({size})', { name: item.fileName, size: formatFileSize(item.fileSize) })
                     : item.text}
                 </div>
                 <div className="outbox-footer">
                   <span className="msg-tag warn">⏳ {item.reason}</span>
                   <div className="outbox-actions">
-                    <Button size="small" text="重试" onClick={() => onFlushOutbox(currentRoom.roomId)} />
-                    <Button size="small" intent={Intent.DANGER} text="取消" onClick={() => onRemoveOutboxItem(currentRoom.roomId, item.id)} />
+                    <Button size="small" text={t('Retry')} onClick={() => onFlushOutbox(currentRoom.roomId)} />
+                    <Button size="small" intent={Intent.DANGER} text={t('Cancel')} onClick={() => onRemoveOutboxItem(currentRoom.roomId, item.id)} />
                   </div>
                 </div>
               </div>
@@ -472,15 +474,15 @@ export default function ChatPanel({
       : null;
     const displayBody = content.body
       ? (replyToId ? stripReplyFallback(content.body) : content.body)
-      : (ev.getType() === 'm.room.encrypted' ? '[解密中...]' : JSON.stringify(content));
+      : (ev.getType() === 'm.room.encrypted' ? t('[Decrypting...]') : JSON.stringify(content));
 
     const senderProf = resolveSenderProfile(senderId);
 
     return (
       <div className="wc-virtuoso-row-wrap" style={lastRowStyle}>
         {showTimeDivider && msgTs > 0 && (
-          <div className="fb-time-divider" title={formatFullTime(msgTs)}>
-            <span>{formatFriendlyTime(msgTs)}</span>
+          <div className="fb-time-divider" title={formatFullTime(msgTs, lang)}>
+            <span>{formatFriendlyTime(msgTs, lang)}</span>
           </div>
         )}
         <div
@@ -523,11 +525,11 @@ export default function ChatPanel({
                 {replyToId && (
                   <div
                     className="reply-quote"
-                    title="点击定位原消息"
+                    title={t('Click to locate original message')}
                     onClick={() => onJumpToMessage(replyToId)}
                   >
                     <div className="reply-quote-sender">
-                      ↩ {replyTargetEv ? resolveSenderProfile(replyTargetEv.getSender()).displayName : '原消息'}
+                      ↩ {replyTargetEv ? resolveSenderProfile(replyTargetEv.getSender()).displayName : t('Original message')}
                     </div>
                     <div className="reply-quote-body">
                       {getEventPreview(replyTargetEv, replyToId)}
@@ -536,25 +538,25 @@ export default function ChatPanel({
                 )}
 
                 {isRedacted ? (
-                  <div className="msg-text msg-redacted">[该消息已被撤回]</div>
+                  <div className="msg-text msg-redacted">{t('[This message was recalled]')}</div>
                 ) : isDecryptionFailure ? (
-                  <div className="msg-text">[正在等待或无法解密该 Megolm 消息]</div>
+                  <div className="msg-text">{t('[Waiting for or unable to decrypt this Megolm message]')}</div>
                 ) : isMedia ? (
                   renderMediaAttachment(content)
                 ) : (
                   <div className="msg-text">
                     {displayBody}
-                    {editedContent && <span className="msg-edited"> (已编辑)</span>}
+                    {editedContent && <span className="msg-edited"> {t('(edited)')}</span>}
                   </div>
                 )}
 
                 {isDecryptionFailure && (
-                  <div className="msg-tag warn">⚠ Megolm 解密失败</div>
+                  <div className="msg-tag warn">{t('⚠ Megolm decryption failed')}</div>
                 )}
                 {!isRedacted && !isDecryptionFailure && isEncrypted && (
                   <span
                     className="fb-e2ee-dot"
-                    title="E2EE 已加密验证"
+                    title={t('E2EE verified and encrypted')}
                   >
                     <Icon icon="lock" size={10} />
                   </span>
@@ -570,7 +572,7 @@ export default function ChatPanel({
                           key={r.key}
                           type="button"
                           className={`reaction-pill ${myReactEvId ? 'active' : ''}`}
-                          title={`${senders.join(', ')}${myReactEvId ? ' (点击取消)' : ' (点击+1)'}`}
+                          title={`${senders.join(', ')}${myReactEvId ? t(' (click to remove)') : t(' (click to +1)')}`}
                           onClick={() => onToggleReaction(evId, r.key, myReactEvId)}
                         >
                           <span>{r.key}</span>
@@ -589,7 +591,7 @@ export default function ChatPanel({
                       size="small"
                       variant="minimal"
                       icon="nest"
-                      title="回复此消息"
+                      title={t('Reply to this message')}
                       onClick={() =>
                         onSetReplyingTo({
                           roomId: currentRoom.roomId,
@@ -605,7 +607,7 @@ export default function ChatPanel({
                         size="small"
                         variant="minimal"
                         icon="edit"
-                        title="编辑消息"
+                        title={t('Edit message')}
                         onClick={() => onStartEdit(evId, displayBody)}
                       />
                     )}
@@ -615,7 +617,7 @@ export default function ChatPanel({
                         variant="minimal"
                         icon="undo"
                         intent={Intent.DANGER}
-                        title="撤回消息"
+                        title={t('Recall message')}
                         onClick={() => onRedactMessage(evId)}
                       />
                     )}
@@ -627,7 +629,7 @@ export default function ChatPanel({
                           variant="minimal"
                           key={emoji}
                           active={myReactEvId !== null}
-                          title={myReactEvId ? `取消 ${emoji}` : `回应 ${emoji}`}
+                          title={myReactEvId ? t('Remove reaction {emoji}', { emoji }) : t('React with {emoji}', { emoji })}
                           onClick={() => onToggleReaction(evId, emoji, myReactEvId)}
                           text={emoji}
                         />
@@ -660,7 +662,7 @@ export default function ChatPanel({
         <NonIdealState
           icon="lock"
           title="Enterprise E2EE IM"
-          description="从左侧选择会话开始端到端加密沟通，或前往「通讯录」选择同事发起单聊"
+          description={t('Select a conversation on the left to start end-to-end encrypted communication, or go to Contacts to start a DM')}
         />
       </main>
     );
@@ -685,7 +687,7 @@ export default function ChatPanel({
               icon="chevron-left"
               className="wc-mobile-back-btn"
               onClick={onBackToList}
-              title="返回会话列表"
+              title={t('Back to conversation list')}
             />
           )}
           <div style={{ minWidth: 0 }}>
@@ -695,14 +697,14 @@ export default function ChatPanel({
               )}
               {currentRoom.name || currentRoom.roomId}
               {isPinned && (
-                <Tag minimal intent={Intent.PRIMARY} style={{ marginLeft: '8px' }}>置顶</Tag>
+                <Tag minimal intent={Intent.PRIMARY} style={{ marginLeft: '8px' }}>{t('Pinned')}</Tag>
               )}
               {isMuted && (
-                <Tag minimal intent={Intent.WARNING} style={{ marginLeft: '6px' }}>免打扰</Tag>
+                <Tag minimal intent={Intent.WARNING} style={{ marginLeft: '6px' }}>{t('Muted')}</Tag>
               )}
             </div>
             <div className="chat-sub">
-              成员数: {currentRoom.getJoinedMemberCount()} | {currentRoom.roomId}
+              {t('Members: {count} | {roomId}', { count: currentRoom.getJoinedMemberCount(), roomId: currentRoom.roomId })}
             </div>
           </div>
         </div>
@@ -712,7 +714,7 @@ export default function ChatPanel({
             variant="minimal"
             icon="pin"
             intent={isPinned ? Intent.PRIMARY : Intent.NONE}
-            text={isPinned ? '取消置顶' : '置顶'}
+            text={isPinned ? t('Unpin') : t('Pin')}
             onClick={onTogglePin}
           />
           <Button
@@ -720,14 +722,14 @@ export default function ChatPanel({
             variant="minimal"
             icon="notifications-snooze"
             intent={isMuted ? Intent.WARNING : Intent.NONE}
-            text={isMuted ? '取消免打扰' : '免打扰'}
+            text={isMuted ? t('Unmute') : t('Mute')}
             onClick={onToggleMute}
           />
           <Button
             size="small"
             icon="panel-stats"
             intent={drawerOpen ? Intent.PRIMARY : Intent.NONE}
-            text="群详情"
+            text={t('Group Details')}
             onClick={onToggleDrawer}
           />
         </div>
@@ -749,7 +751,7 @@ export default function ChatPanel({
           components={{
             Header: () => (
               <div style={{ padding: '10px 20px 4px', textAlign: 'center', fontSize: '11px', color: '#9ca3af' }}>
-                {loadingHistory ? '正在加载更早历史消息...' : hasMoreHistory ? '上滑加载更早消息' : '已显示全部历史消息'}
+                {loadingHistory ? t('Loading earlier messages...') : hasMoreHistory ? t('Scroll up to load earlier messages') : t('All history loaded')}
               </div>
             )
           }}
@@ -767,9 +769,9 @@ export default function ChatPanel({
             <span style={{ fontSize: '12px' }}>
               {roomE2eeHint.type === 'warn'
                 ? roomE2eeHint.text
-                : `${roomE2eeHint.text}；此时发送的消息将暂存在本机 Outbox，待对方首次登录激活后自动端到端加密发出。`}
+                : t('{hint}; messages sent now will be stored in the local Outbox and sent end-to-end encrypted once the other party logs in and activates for the first time.', { hint: roomE2eeHint.text })}
             </span>
-            <Button size="small" icon="refresh" title="刷新检测" onClick={() => onRefreshE2eeHint(currentRoom.roomId)} />
+            <Button size="small" icon="refresh" title={t('Refresh check')} onClick={() => onRefreshE2eeHint(currentRoom.roomId)} />
           </div>
         </Callout>
       )}
@@ -777,16 +779,16 @@ export default function ChatPanel({
       {editingEvent && editingEvent.roomId === currentRoom.roomId && (
         <div className="reply-composer-bar">
           <div className="reply-composer-info">
-            <span className="reply-composer-label">✎ 正在编辑消息</span>
+            <span className="reply-composer-label">✎ {t('Editing message')}</span>
           </div>
-          <Button size="small" variant="minimal" icon="cross" text="取消编辑" onClick={onCancelEdit} />
+          <Button size="small" variant="minimal" icon="cross" text={t('Cancel editing')} onClick={onCancelEdit} />
         </div>
       )}
 
       {!editingEvent && replyingTo && replyingTo.roomId === currentRoom.roomId && (
         <div className="reply-composer-bar">
           <div className="reply-composer-info">
-            <span className="reply-composer-label">↩ 回复 {replyingTo.sender}：</span>
+            <span className="reply-composer-label">{t('↩ Replying to {sender}:', { sender: replyingTo.sender })}</span>
             <span className="reply-composer-preview">{replyingTo.preview}</span>
           </div>
           <Button size="small" variant="minimal" icon="cross" onClick={() => onSetReplyingTo(null)} />
@@ -801,7 +803,7 @@ export default function ChatPanel({
         <div
           className="wc-resize-handle-top"
           onMouseDown={onComposerResizeMouseDown}
-          title="拖拽调整输入区高度"
+          title={t('Drag to resize composer')}
         />
         <input
           ref={imageInputRef}
@@ -827,45 +829,45 @@ export default function ChatPanel({
               position={Position.TOP_LEFT}
               content={<EmojiPicker onSelect={insertEmoji} />}
             >
-              <Button size="small" variant="minimal" icon="emoji" text="表情" title="插入 Emoji 表情" />
+              <Button size="small" variant="minimal" icon="emoji" text={t('Emoji')} title={t('Insert Emoji')} />
             </Popover>
 
             <Button
               size="small"
               variant="minimal"
               icon="media"
-              text="图片"
+              text={t('Image')}
               disabled={uploading}
               onClick={() => imageInputRef.current?.click()}
-              title="插入图片"
+              title={t('Insert image')}
             />
             <Button
               size="small"
               variant="minimal"
               icon="paperclip"
-              text="文件"
+              text={t('File')}
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
-              title="插入文件"
+              title={t('Insert file')}
             />
             <Button
               size="small"
               variant="minimal"
               icon={recording ? 'stop' : 'microphone'}
               intent={recording ? Intent.DANGER : Intent.NONE}
-              text={recording ? `录音中 ${Math.floor(recordSeconds / 60)}:${String(recordSeconds % 60).padStart(2, '0')}` : '语音'}
+              text={recording ? t('Recording {time}', { time: `${Math.floor(recordSeconds / 60)}:${String(recordSeconds % 60).padStart(2, '0')}` }) : t('Voice')}
               disabled={uploading}
               onClick={() => (recording ? stopVoiceRecording(false) : startVoiceRecording())}
-              title={recording ? '点击停止并发送语音' : '录制加密语音消息'}
+              title={recording ? t('Click to stop and send voice') : t('Record encrypted voice message')}
             />
             {recording && (
               <>
-                <Button size="small" intent={Intent.PRIMARY} text="发送语音" onClick={() => stopVoiceRecording(false)} />
-                <Button size="small" variant="minimal" intent={Intent.DANGER} text="取消" onClick={() => stopVoiceRecording(true)} />
+                <Button size="small" intent={Intent.PRIMARY} text={t('Send voice')} onClick={() => stopVoiceRecording(false)} />
+                <Button size="small" variant="minimal" intent={Intent.DANGER} text={t('Cancel')} onClick={() => stopVoiceRecording(true)} />
               </>
             )}
           </div>
-          {uploading && <Tag minimal intent={Intent.PRIMARY}>正在加密上传...</Tag>}
+          {uploading && <Tag minimal intent={Intent.PRIMARY}>{t('Encrypting and uploading...')}</Tag>}
         </div>
 
         {voiceError && (
@@ -882,7 +884,7 @@ export default function ChatPanel({
           fill
           rows={3}
           className="wc-composer-textarea"
-          placeholder="输入消息（Enter 发送，Shift+Enter 换行，支持 Ctrl+V 粘贴截图 / 拖拽文件）..."
+          placeholder={t('Type a message (Enter to send, Shift+Enter for newline, Ctrl+V to paste screenshots / drag & drop files)...')}
           value={inputText}
           onChange={(e) => onInputChange(e.target.value)}
           onPaste={handlePaste}
@@ -895,12 +897,12 @@ export default function ChatPanel({
         />
 
         <div className="wc-composer-footer">
-          <span className="wc-composer-hint">Enter 发送 · Shift+Enter 换行</span>
+          <span className="wc-composer-hint">{t('Enter to send · Shift+Enter for newline')}</span>
           <Button
             intent={Intent.PRIMARY}
             type="submit"
             icon="send-message"
-            text={editingEvent ? '保存' : '发送'}
+            text={editingEvent ? t('Save') : t('Send')}
             disabled={!inputText.trim() || uploading}
           />
         </div>

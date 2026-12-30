@@ -19,6 +19,7 @@ import {
   requestNotificationPermission,
   showDesktopNotification
 } from '../platform/bridge.js';
+import { useL10n } from '../l10n';
 
 export default function ProfileModal({
   me,
@@ -36,6 +37,7 @@ export default function ProfileModal({
   onLog,
   onClose
 }) {
+  const { t } = useL10n();
   const [activeTab, setActiveTab] = useState('info');
   const [displayName, setDisplayName] = useState(profile?.displayname || '');
   const [editingName, setEditingName] = useState(false);
@@ -69,20 +71,20 @@ export default function ProfileModal({
     if (currentPerm !== 'granted') {
       setTestHint(
         currentPerm === 'denied'
-          ? '浏览器已拦截通知权限（请在地址栏左侧锁图标中允许通知，或确认使用 HTTPS / localhost 访问）'
-          : '当前浏览器环境不支持桌面通知'
+          ? t('Browser blocked notification permission (allow notifications via the lock icon in the address bar, or confirm HTTPS / localhost access)')
+          : t('Desktop notifications are not supported in this browser environment')
       );
       return;
     }
     const res = showDesktopNotification({
-      title: 'Enterprise E2EE IM 测试通知',
-      body: '如果您看到这条弹窗，说明浏览器与系统通知均已正常！',
+      title: t('Enterprise E2EE IM Test Notification'),
+      body: t('If you see this popup, both browser and system notifications are working!'),
       force: true
     });
     if (!res?.ok) {
-      setTestHint(`发送失败: ${res?.reason || '未知原因'}`);
+      setTestHint(t('Send failed: {reason}', { reason: res?.reason || t('Unknown reason') }));
     } else {
-      setTestHint('已调用系统通知接口；若仍未弹出，请检查 macOS/Windows 系统设置中的浏览器通知权限或勿扰模式。');
+      setTestHint(t('System notification API called; if no popup appeared, check browser notification permissions or Do Not Disturb in macOS/Windows system settings.'));
     }
   };
 
@@ -91,7 +93,7 @@ export default function ProfileModal({
     e.target.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      setFeedback({ intent: Intent.WARNING, text: '请选择图片格式文件作为头像' });
+      setFeedback({ intent: Intent.WARNING, text: t('Please select an image file as your avatar') });
       return;
     }
 
@@ -112,7 +114,7 @@ export default function ProfileModal({
       );
       const uploadJson = await uploadRes.json().catch(() => ({}));
       if (!uploadRes.ok || !uploadJson.content_uri) {
-        throw new Error(uploadJson.error || `头像上传失败 (${uploadRes.status})`);
+        throw new Error(uploadJson.error || t('Avatar upload failed ({status})', { status: uploadRes.status }));
       }
 
       const mxcUrl = uploadJson.content_uri;
@@ -129,17 +131,17 @@ export default function ProfileModal({
       );
       if (!putRes.ok) {
         const errJson = await putRes.json().catch(() => ({}));
-        throw new Error(errJson.error || `更新头像失败 (${putRes.status})`);
+        throw new Error(errJson.error || t('Failed to update avatar ({status})', { status: putRes.status }));
       }
 
       onProfileUpdated?.({
         displayname: profile?.displayname || displayName,
         avatarUrl: mxcUrl
       });
-      onLog?.('个人头像已更新', 'ok');
-      setFeedback({ intent: Intent.SUCCESS, text: '头像已更新' });
+      onLog?.(t('Profile avatar updated'), 'ok');
+      setFeedback({ intent: Intent.SUCCESS, text: t('Avatar updated') });
     } catch (err) {
-      setFeedback({ intent: Intent.DANGER, text: err.message || '头像更新失败' });
+      setFeedback({ intent: Intent.DANGER, text: err.message || t('Failed to update avatar') });
     } finally {
       setUploadingAvatar(false);
     }
@@ -149,7 +151,7 @@ export default function ProfileModal({
     e.preventDefault();
     const trimmed = displayName.trim();
     if (!trimmed) {
-      setFeedback({ intent: Intent.WARNING, text: '昵称不能为空' });
+      setFeedback({ intent: Intent.WARNING, text: t('Display name cannot be empty') });
       return;
     }
     setSavingName(true);
@@ -168,17 +170,17 @@ export default function ProfileModal({
       );
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || `更新昵称失败 (${res.status})`);
+        throw new Error(errJson.error || t('Failed to update display name ({status})', { status: res.status }));
       }
       onProfileUpdated?.({
         displayname: trimmed,
         avatarUrl: profile?.avatarUrl || null
       });
       setEditingName(false);
-      onLog?.(`个人昵称已更新为 ${trimmed}`, 'ok');
-      setFeedback({ intent: Intent.SUCCESS, text: '昵称已保存' });
+      onLog?.(t('Display name updated to {name}', { name: trimmed }), 'ok');
+      setFeedback({ intent: Intent.SUCCESS, text: t('Display name saved') });
     } catch (err) {
-      setFeedback({ intent: Intent.DANGER, text: err.message || '保存失败' });
+      setFeedback({ intent: Intent.DANGER, text: err.message || t('Save failed') });
     } finally {
       setSavingName(false);
     }
@@ -188,15 +190,15 @@ export default function ProfileModal({
     e.preventDefault();
     setFeedback(null);
     if (!oldPassword) {
-      setFeedback({ intent: Intent.WARNING, text: '请输入当前密码' });
+      setFeedback({ intent: Intent.WARNING, text: t('Please enter your current password') });
       return;
     }
     if (newPassword.length < 8) {
-      setFeedback({ intent: Intent.WARNING, text: '新密码长度不能少于 8 位' });
+      setFeedback({ intent: Intent.WARNING, text: t('New password must be at least 8 characters') });
       return;
     }
     if (newPassword !== confirmPassword) {
-      setFeedback({ intent: Intent.WARNING, text: '两次输入的新密码不一致' });
+      setFeedback({ intent: Intent.WARNING, text: t('The two new passwords do not match') });
       return;
     }
 
@@ -220,18 +222,18 @@ export default function ProfileModal({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json.error || `修改密码失败 (${res.status})`);
+        throw new Error(json.error || t('Failed to change password ({status})', { status: res.status }));
       }
       setOldPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      onLog?.('账号密码修改成功', 'ok');
+      onLog?.(t('Account password changed successfully'), 'ok');
       setFeedback({
         intent: Intent.SUCCESS,
-        text: logoutDevices ? '密码已修改，其他已登录设备已下线' : '密码修改成功'
+        text: logoutDevices ? t('Password changed; other logged-in devices have been signed out') : t('Password changed successfully')
       });
     } catch (err) {
-      setFeedback({ intent: Intent.DANGER, text: err.message || '修改密码失败' });
+      setFeedback({ intent: Intent.DANGER, text: err.message || t('Failed to change password') });
     } finally {
       setChangingPwd(false);
     }
@@ -251,7 +253,7 @@ export default function ProfileModal({
           icon="cross"
           className="wc-prof-close"
           onClick={onClose}
-          title="关闭"
+          title={t('Close')}
         />
       </div>
 
@@ -267,7 +269,7 @@ export default function ProfileModal({
         <div
           className="wc-prof-avatar-wrap"
           onClick={() => !uploadingAvatar && fileRef.current?.click()}
-          title="点击更换头像"
+          title={t('Click to change avatar')}
         >
           {avatarObjectUrl ? (
             <img src={avatarObjectUrl} alt="avatar" />
@@ -282,7 +284,7 @@ export default function ProfileModal({
         <div className="wc-prof-identity">
           <div className="wc-prof-name-row">
             <span className="wc-prof-name">{shownName}</span>
-            <Tag minimal round intent={Intent.SUCCESS} className="wc-prof-online-tag">在线</Tag>
+            <Tag minimal round intent={Intent.SUCCESS} className="wc-prof-online-tag">{t('Online')}</Tag>
           </div>
           <div className="wc-prof-uid">{me?.userId}</div>
         </div>
@@ -296,21 +298,21 @@ export default function ProfileModal({
             className={`wc-prof-seg-btn ${activeTab === 'info' ? 'active' : ''}`}
             onClick={() => { setActiveTab('info'); setFeedback(null); }}
           >
-            <Icon icon="user" size={13} /> 基本资料
+            <Icon icon="user" size={13} /> {t('Basic Info')}
           </button>
           <button
             type="button"
             className={`wc-prof-seg-btn ${activeTab === 'password' ? 'active' : ''}`}
             onClick={() => { setActiveTab('password'); setFeedback(null); }}
           >
-            <Icon icon="key" size={13} /> 修改密码
+            <Icon icon="key" size={13} /> {t('Change Password')}
           </button>
           <button
             type="button"
             className={`wc-prof-seg-btn ${activeTab === 'security' ? 'active' : ''}`}
             onClick={() => { setActiveTab('security'); setFeedback(null); setTestHint(''); }}
           >
-            <Icon icon="shield" size={13} /> 安全与通知
+            <Icon icon="shield" size={13} /> {t('Security & Notifications')}
           </button>
         </div>
       </div>
@@ -327,7 +329,7 @@ export default function ProfileModal({
           <div className="wc-prof-info-list">
             <div className="wc-prof-row">
               <span className="wc-prof-row-label">
-                <Icon icon="id-number" size={13} /> 昵称
+                <Icon icon="id-number" size={13} /> {t('Display Name')}
               </span>
               {editingName ? (
                 <form onSubmit={handleSaveDisplayName} className="wc-prof-inline-edit">
@@ -335,16 +337,16 @@ export default function ProfileModal({
                     small
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="输入昵称"
+                    placeholder={t('Enter display name')}
                     autoFocus
                   />
-                  <Button size="small" intent={Intent.PRIMARY} type="submit" loading={savingName} text="保存" />
-                  <Button size="small" variant="minimal" text="取消" onClick={() => { setEditingName(false); setDisplayName(profile?.displayname || ''); }} />
+                  <Button size="small" intent={Intent.PRIMARY} type="submit" loading={savingName} text={t('Save')} />
+                  <Button size="small" variant="minimal" text={t('Cancel')} onClick={() => { setEditingName(false); setDisplayName(profile?.displayname || ''); }} />
                 </form>
               ) : (
                 <div className="wc-prof-row-val">
-                  <span>{profile?.displayname || '未设置'}</span>
-                  <Button size="small" variant="minimal" icon="edit" onClick={() => setEditingName(true)} title="修改昵称" />
+                  <span>{profile?.displayname || t('Not set')}</span>
+                  <Button size="small" variant="minimal" icon="edit" onClick={() => setEditingName(true)} title={t('Edit display name')} />
                 </div>
               )}
             </div>
@@ -358,7 +360,7 @@ export default function ProfileModal({
 
             <div className="wc-prof-row">
               <span className="wc-prof-row-label">
-                <Icon icon="desktop" size={13} /> 当前设备
+                <Icon icon="desktop" size={13} /> {t('Current Device')}
               </span>
               <span className="wc-prof-row-val">
                 <Tag minimal>{me?.deviceId}</Tag>
@@ -367,23 +369,23 @@ export default function ProfileModal({
 
             <div className="wc-prof-row">
               <span className="wc-prof-row-label">
-                <Icon icon="globe-network" size={13} /> 服务器
+                <Icon icon="globe-network" size={13} /> {t('Server')}
               </span>
               <span className="wc-prof-row-val mono">{cleanBase}</span>
             </div>
 
             <div className="wc-prof-row">
               <span className="wc-prof-row-label">
-                <Icon icon="shield" size={13} /> 端到端加密
+                <Icon icon="shield" size={13} /> {t('End-to-End Encryption')}
               </span>
               <span className="wc-prof-row-val">
-                <Tag minimal intent={Intent.SUCCESS} icon="lock">已就绪</Tag>
+                <Tag minimal intent={Intent.SUCCESS} icon="lock">{t('Ready')}</Tag>
               </span>
             </div>
 
             <div className="wc-prof-row">
               <span className="wc-prof-row-label">
-                <Icon icon="pulse" size={13} /> 同步状态
+                <Icon icon="pulse" size={13} /> {t('Sync Status')}
               </span>
               <span className="wc-prof-row-val">
                 <Tag minimal intent={syncState === 'SYNCING' || syncState === 'PREPARED' ? Intent.SUCCESS : Intent.NONE}>
@@ -394,43 +396,43 @@ export default function ProfileModal({
           </div>
         ) : activeTab === 'password' ? (
           <form onSubmit={handleChangePassword} className="wc-prof-pwd-form">
-            <FormGroup label="当前密码" labelFor="pwd-old" style={{ marginBottom: '10px' }}>
+            <FormGroup label={t('Current Password')} labelFor="pwd-old" style={{ marginBottom: '10px' }}>
               <InputGroup
                 id="pwd-old"
                 type="password"
                 leftIcon="lock"
                 value={oldPassword}
                 onChange={(e) => setOldPassword(e.target.value)}
-                placeholder="输入当前登录密码"
+                placeholder={t('Enter current login password')}
                 required
               />
             </FormGroup>
-            <FormGroup label="新密码" labelFor="pwd-new" helperText="至少 8 位字符" style={{ marginBottom: '10px' }}>
+            <FormGroup label={t('New Password')} labelFor="pwd-new" helperText={t('At least 8 characters')} style={{ marginBottom: '10px' }}>
               <InputGroup
                 id="pwd-new"
                 type="password"
                 leftIcon="key"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="输入新密码"
+                placeholder={t('Enter new password')}
                 required
               />
             </FormGroup>
-            <FormGroup label="确认新密码" labelFor="pwd-confirm" style={{ marginBottom: '10px' }}>
+            <FormGroup label={t('Confirm New Password')} labelFor="pwd-confirm" style={{ marginBottom: '10px' }}>
               <InputGroup
                 id="pwd-confirm"
                 type="password"
                 leftIcon="tick-circle"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="再次输入新密码"
+                placeholder={t('Enter new password again')}
                 required
               />
             </FormGroup>
             <Checkbox
               checked={logoutDevices}
               onChange={(e) => setLogoutDevices(e.target.checked)}
-              label="修改后下线其他已登录设备"
+              label={t('Sign out other logged-in devices after changing')}
               style={{ marginBottom: '14px' }}
             />
             <Button
@@ -438,7 +440,7 @@ export default function ProfileModal({
               type="submit"
               intent={Intent.PRIMARY}
               loading={changingPwd}
-              text="确认修改密码"
+              text={t('Confirm Password Change')}
             />
           </form>
         ) : (
@@ -446,7 +448,7 @@ export default function ProfileModal({
             <Card compact={true}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontWeight:'bold' }}>
-                  <Icon icon="notifications" size={14} style={{ marginRight: '6px' }} /> 系统通知提醒
+                  <Icon icon="notifications" size={14} style={{ marginRight: '6px' }} /> {t('System Notifications')}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   {!isDesktop() && (
@@ -455,10 +457,10 @@ export default function ProfileModal({
                       intent={perm === 'granted' ? Intent.SUCCESS : perm === 'denied' ? Intent.WARNING : Intent.PRIMARY}
                       text={
                         perm === 'granted'
-                          ? '测试通知'
+                          ? t('Test Notification')
                           : perm === 'denied'
-                            ? '已被浏览器拦截'
-                            : '授权并测试通知'
+                            ? t('Blocked by browser')
+                            : t('Authorize & Test Notification')
                       }
                       onClick={handleRequestAndTest}
                     />
@@ -471,7 +473,7 @@ export default function ProfileModal({
                 </div>
               </div>
               <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>
-                新消息弹窗与任务栏提示
+                {t('Popups for new messages and taskbar alerts')}
               </div>
               {testHint && (
                 <Callout compact={true} intent={perm === 'denied' ? Intent.WARNING : Intent.PRIMARY} style={{ fontSize: '12px', marginTop: '6px' }}>
@@ -483,10 +485,10 @@ export default function ProfileModal({
             <Card compact={true} className="wc-prof-backup">
               <div className="wc-prof-backup-head">
                 <div className="wc-prof-backup-title">
-                  <Icon icon="shield" size={15} /> 服务端加密密钥备份
+                  <Icon icon="shield" size={15} /> {t('Server-Side Encrypted Key Backup')}
                 </div>
                 <Tag minimal round intent={backupVersion ? Intent.SUCCESS : Intent.WARNING}>
-                  {backupVersion ? `已开启 · v${backupVersion}` : '未开启'}
+                  {backupVersion ? t('Enabled · v{version}', { version: backupVersion }) : t('Disabled')}
                 </Tag>
               </div>
 
@@ -496,26 +498,24 @@ export default function ProfileModal({
                 className="wc-prof-backup-status"
               >
                 {backupVersion
-                  ? `密钥备份已启用（版本 v${backupVersion}），本机历史密钥会自动加密上传；在新设备输入恢复密钥即可恢复历史消息。`
-                  : '当前尚未开启密钥备份，一旦清除本机加密数据，历史加密消息将永久无法解密。'}
+                  ? t('Key backup is enabled (version v{version}); local historical keys are automatically encrypted and uploaded. Enter your recovery key on a new device to restore history.', { version: backupVersion })
+                  : t('Key backup is not enabled; if you clear local encrypted data, historical encrypted messages can never be decrypted.')}
               </Callout>
 
               {!backupVersion && (
                 <div>
                   <p className="wc-prof-backup-desc">
-                    端到端加密消息仅在您的设备上解密。更换设备、清理本地数据或退出登录后，
-                    本机保存的会话密钥会丢失，历史加密消息将无法再解密。
-                    开启备份后，可将会话密钥安全托管至服务端，在新设备登录时恢复全部历史消息。
+                    {t('End-to-end encrypted messages are only decrypted on your device. Replacing devices, clearing local data, or logging out loses the session keys stored locally, making historical messages undecryptable. Enabling backup safely escrows session keys to the server so you can restore all history when logging in on a new device.')}
                   </p>
 
                   <div className="wc-prof-backup-points">
                     <div className="wc-prof-backup-point">
                       <Icon icon="lock" size={13} intent={Intent.SUCCESS} />
-                      <span>密钥先在本机用恢复密钥加密，服务端仅存密文，无法读取聊天内容。</span>
+                      <span>{t('Keys are first encrypted locally with your recovery key; the server only stores ciphertext and cannot read chat content.')}</span>
                     </div>
                     <div className="wc-prof-backup-point">
                       <Icon icon="key" size={13} intent={Intent.WARNING} />
-                      <span>恢复密钥是解锁备份的唯一凭证，服务端不保存明文，请务必离线妥善保管，不要与他人分享！</span>
+                      <span>{t('The recovery key is the only credential to unlock your backup; the server never stores it in plaintext. Keep it offline and do not share it with anyone!')}</span>
                     </div>
                   </div>
                 </div>
@@ -525,18 +525,18 @@ export default function ProfileModal({
                 <Button
                   intent={Intent.PRIMARY}
                   loading={backupBusy}
-                  text={backupVersion ? '重置备份' : '开启密钥备份'}
+                  text={backupVersion ? t('Reset Backup') : t('Enable Key Backup')}
                   onClick={onSetupKeyBackup}
                 />
                 <Button
                   icon="key"
                   disabled={backupBusy}
-                  text="恢复历史消息"
+                  text={t('Restore History')}
                   onClick={onOpenRestoreKey}
                 />
               </div>
               <div className="wc-prof-backup-footnote">
-                开启或重置备份时会生成一把新的恢复密钥，请立即抄录保存。
+                {t('Enabling or resetting backup generates a new recovery key; write it down and save it immediately.')}
               </div>
             </Card>
           </div>
