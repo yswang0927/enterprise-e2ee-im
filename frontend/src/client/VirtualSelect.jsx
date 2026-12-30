@@ -7,6 +7,7 @@ import {
   Intent,
   NonIdealState,
   PopoverNext,
+  PopoverAnimation,
   PopoverInteractionKind,
   PopoverNextPlacement,
   Tag,
@@ -50,6 +51,7 @@ export default function VirtualSelect({
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const popoverRef = useRef(null);
+  const virtuosoRef = useRef(null);
 
   // 以 ref 保存回调，使调用方无需 memoize 每个 getter，useMemo 只依赖数据与搜索词
   const fns = useRef({});
@@ -149,6 +151,7 @@ export default function VirtualSelect({
     </div>
   ) : fns.current.getGroup ? (
     <GroupedVirtuoso
+      ref={virtuosoRef}
       style={{ height: `${listHeight}px`, width: '100%' }}
       groupCounts={groupCounts}
       groupContent={(groupIndex) => (
@@ -161,6 +164,7 @@ export default function VirtualSelect({
     />
   ) : (
     <Virtuoso
+      ref={virtuosoRef}
       style={{ height: `${listHeight}px`, width: '100%' }}
       data={flatItems}
       computeItemKey={(_idx, item) => (item ? fns.current.getKey(item) : _idx)}
@@ -229,6 +233,11 @@ export default function VirtualSelect({
       disabled={disabled}
       matchTargetWidth={true}
       arrow={false}
+      animation={PopoverAnimation.MINIMAL}
+      onOpened={() => {
+        // 打开动画完成后重新校准 Virtuoso 视口，避免首帧测量偏小只渲染少量 item
+        virtuosoRef.current?.scrollToIndex?.(0);
+      }}
       {...popoverProps}
       renderTarget={({ isOpen: _isOpen, ref, ...targetProps }) => (
         <div ref={ref} {...targetProps}>
