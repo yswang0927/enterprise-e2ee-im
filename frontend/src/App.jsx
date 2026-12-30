@@ -1517,6 +1517,7 @@ export default function App() {
     void requestNotificationPermission();
     setLoggingIn(true);
     setLoginError('');
+    
     try {
       const cleanBaseUrl = baseUrl.trim().replace(/\/$/, '');
       const cleanUser = username.trim();
@@ -2452,7 +2453,7 @@ export default function App() {
           />
 
           {loginError && (
-            <Callout intent={Intent.DANGER} icon="error" style={{ marginTop: '12px' }}>
+            <Callout intent={Intent.DANGER} icon="error" compact={true} style={{ marginTop: '12px' }}>
               {loginError}
             </Callout>
           )}
