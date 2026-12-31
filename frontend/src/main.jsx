@@ -16,3 +16,13 @@ createRoot(document.getElementById('root')).render(
     </L10nProvider>
   </BlueprintProvider>
 );
+
+// PWA：仅生产构建注册 Service Worker（开发模式注册会缓存无 hash 的模块、干扰 HMR）；
+// Electron 端 navigator.serviceWorker 不存在或为 file:// 协议时自然跳过。
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // SW 注册失败不影响应用功能
+    });
+  });
+}

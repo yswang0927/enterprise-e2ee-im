@@ -3,8 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#c88662" />
+  <meta name="description" content="Enterprise end-to-end encrypted instant messaging" />
   <link rel="icon" type="image/png" href="/assets/logo.png" />
   <link rel="apple-touch-icon" href="/assets/icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="E2EE IM" />
   <title>Enterprise E2EE IM</title>
   <script>
     // 防闪烁：在样式应用前按持久化偏好（light/dark/system）预设 bp6-dark
@@ -12,7 +19,11 @@
       try {
         var t = localStorage.getItem('e2ee_im_theme') || 'system';
         var dark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        if (dark) document.documentElement.classList.add('bp6-dark');
+        if (dark) {
+          document.documentElement.classList.add('bp6-dark');
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', '#0c0f15');
+        }
       } catch (e) { }
     })();
   </script>

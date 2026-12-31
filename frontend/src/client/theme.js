@@ -57,6 +57,11 @@ function applyToDocument() {
   if (typeof document === 'undefined') return;
   const dark = getResolvedTheme() === 'dark';
   document.documentElement.classList.toggle('bp6-dark', dark);
+  // 同步浏览器 UI 颜色（PWA 标题栏 / 移动端状态栏）
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', dark ? '#0c0f15' : '#c88662');
+  }
 }
 
 export function setTheme(theme) {
