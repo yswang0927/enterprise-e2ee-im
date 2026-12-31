@@ -306,6 +306,22 @@ export async function clearMediaCacheFiles(userId) {
   }
 }
 
+/**
+ * 桌面端媒体缓存占用字节数（扫描 userData/media/<userId>/ 目录）。
+ * 非桌面端返回 null（由调用方回退 IndexedDB 统计）。
+ */
+export async function readMediaCacheUsage(userId) {
+  const api = getDesktopApi();
+  if (!api?.mediaCacheUsage) return null;
+  try {
+    const res = await api.mediaCacheUsage(userId);
+    if (!res?.ok) return null;
+    return Number(res.bytes) || 0;
+  } catch (_) {
+    return null;
+  }
+}
+
 // ==================== Local Decrypted Message Search (SQLite FTS5 on Desktop) ====================
 
 export async function indexSearchMessages(userId, items) {

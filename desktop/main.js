@@ -620,6 +620,25 @@ function registerIpcHandlers() {
       return { ok: false };
     }
   });
+
+  ipcMain.handle('desktop:media-cache-usage', async (_event, userId) => {
+    try {
+      const dir = getMediaCacheUserDir(userId);
+      const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+      let bytes = 0;
+      let count = 0;
+      for (const ent of entries) {
+        if (!ent.isFile() || ent.name.endsWith('.tmp')) continue;
+        const st = await fs.promises.stat(path.join(dir, ent.name));
+        bytes += st.size;
+        count += 1;
+      }
+      return { ok: true, bytes, count };
+    } catch (_) {
+      // 目录不存在视为空缓存
+      return { ok: true, bytes: 0, count: 0 };
+    }
+  });
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();

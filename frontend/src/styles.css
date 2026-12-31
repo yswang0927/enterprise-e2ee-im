@@ -99,6 +99,7 @@
 /* ==================== Theme Tokens (light / dark) ==================== */
 :root {
   color-scheme: light;
+  --base-font-family: HarmonyosSansEn, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif, 'MicrosoftYaHei', 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji';
   /* layout */
   --wc-header-height: 3rem;
   /* surfaces */
@@ -221,12 +222,16 @@ textarea {
 }
 
 body {
-  font-family: HarmonyosSansEn, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif, 'MicrosoftYaHei', 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji';
+  font-family: var(--base-font-family);
   color: var(--wc-text);
   height: 100vh;
   overflow: hidden;
   padding: 0;
   margin: 0;
+}
+
+.bp6-theme-root {
+  font-family: var(--base-font-family) !important;
 }
 
 .flex {

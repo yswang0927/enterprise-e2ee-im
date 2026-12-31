@@ -15,9 +15,11 @@
  * 可通过 clearMediaCache(userId) 清除当前用户的缓存。
  */
 
-import { readMediaCacheFile, writeMediaCacheFile, clearMediaCacheFiles } from './bridge.js';
+import { readMediaCacheFile, writeMediaCacheFile, clearMediaCacheFiles, readMediaCacheUsage } from './bridge.js';
 
 const MEM_LIMIT_BYTES = 64 * 1024 * 1024;
+// 单文件缓存上限（与桌面端 main.js 的 128MB 保持一致），超过不缓存
+const CACHE_MAX_BYTES = 128 * 1024 * 1024;
 const IDB_NAME = 'e2ee-im-media';
 const IDB_STORE = 'files';
 
@@ -26,6 +28,16 @@ const memCache = new Map();
 let memBytes = 0;
 // 已持久化到磁盘/IndexedDB 的 key，避免重复写入
 const persistedKeys = new Set();
+
+// 申请持久存储：降低浏览器在磁盘压力下驱逐缓存（IndexedDB）的概率。
+// fire-and-forget，被拒绝/不支持时静默忽略。
+if (typeof navigator !== 'undefined' && typeof navigator.storage?.persist === 'function') {
+  try {
+    navigator.storage.persist().catch(() => {});
+  } catch (_) {
+    // ignore
+  }
+}
 
 function hex(buf) {
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -63,16 +75,21 @@ function memPut(key, buf) {
 
 // ==================== IndexedDB (web fallback) ====================
 
+const IDB_META_STORE = 'meta';
 let idbPromise = null;
 
 function openIdb() {
   if (typeof indexedDB === 'undefined') return null;
   if (!idbPromise) {
     idbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(IDB_NAME, 1);
+      const req = indexedDB.open(IDB_NAME, 2);
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains(IDB_STORE)) {
           req.result.createObjectStore(IDB_STORE);
+        }
+        if (!req.result.objectStoreNames.contains(IDB_META_STORE)) {
+          // key -> { bytes }，用于占用统计（避免遍历大 blob）
+          req.result.createObjectStore(IDB_META_STORE);
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -102,8 +119,9 @@ async function idbPut(key, buf) {
   if (!db) return;
   return new Promise((resolve) => {
     try {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const tx = db.transaction([IDB_STORE, IDB_META_STORE], 'readwrite');
       tx.objectStore(IDB_STORE).put(buf, key);
+      tx.objectStore(IDB_META_STORE).put({ bytes: buf.byteLength || 0 }, key);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
       tx.onabort = () => resolve();
@@ -118,12 +136,38 @@ async function idbClear() {
   if (!db) return;
   return new Promise((resolve) => {
     try {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const tx = db.transaction([IDB_STORE, IDB_META_STORE], 'readwrite');
       tx.objectStore(IDB_STORE).clear();
+      tx.objectStore(IDB_META_STORE).clear();
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     } catch (_) {
       resolve();
+    }
+  });
+}
+
+/** 遍历 meta store 统计占用字节（不加载 blob 本体） */
+async function idbUsage() {
+  const db = await openIdb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      let bytes = 0;
+      const tx = db.transaction(IDB_META_STORE, 'readonly');
+      const req = tx.objectStore(IDB_META_STORE).openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (cursor) {
+          bytes += Number(cursor.value?.bytes) || 0;
+          cursor.continue();
+        } else {
+          resolve(bytes);
+        }
+      };
+      req.onerror = () => resolve(null);
+    } catch (_) {
+      resolve(null);
     }
   });
 }
@@ -157,6 +201,8 @@ export async function getMediaCache(userId, mxcUrl) {
 /** 写入缓存（内存 + 持久层），失败静默——缓存失败不影响主流程 */
 export async function putMediaCache(userId, mxcUrl, buf) {
   if (!mxcUrl || !buf || !(buf instanceof ArrayBuffer) || buf.byteLength === 0) return;
+  // 与桌面端一致的单文件上限；超限文件不缓存（查看/下载不受影响）
+  if (buf.byteLength > CACHE_MAX_BYTES) return;
   try {
     const key = await cacheKey(userId, mxcUrl);
     memPut(key, buf);
@@ -181,4 +227,19 @@ export async function clearMediaCache(userId) {
   persistedKeys.clear();
   await clearMediaCacheFiles(userId);
   await idbClear();
+}
+
+/**
+ * 当前用户媒体缓存的持久占用字节数。
+ * 桌面端扫 userData/media/<userId>/ 目录；Web 端读 IndexedDB meta store。
+ * 不可用/失败返回 null（UI 显示占位符）。
+ */
+export async function getMediaCacheUsage(userId) {
+  try {
+    const desktopUsage = await readMediaCacheUsage(userId);
+    if (desktopUsage != null) return desktopUsage;
+  } catch (_) {
+    // fallthrough to idb
+  }
+  return idbUsage();
 }

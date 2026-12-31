@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('enterpriseDesktop', {
   mediaCacheRead: (userId, key) => ipcRenderer.invoke('desktop:media-cache-read', { userId, key }),
   mediaCacheWrite: (userId, key, data) => ipcRenderer.invoke('desktop:media-cache-write', { userId, key, data }),
   mediaCacheClear: (userId) => ipcRenderer.invoke('desktop:media-cache-clear', userId),
+  mediaCacheUsage: (userId) => ipcRenderer.invoke('desktop:media-cache-usage', userId),
   searchIndexUpsert: (userId, items) => ipcRenderer.invoke('desktop:search-index-upsert', { userId, items }),
   searchIndexRemove: (userId, eventId) => ipcRenderer.invoke('desktop:search-index-remove', { userId, eventId }),
   searchIndexQuery: (userId, options) => ipcRenderer.invoke('desktop:search-index-query', { userId, ...options }),

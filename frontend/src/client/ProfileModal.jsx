@@ -1,4 +1,4 @@
-import React, { useState, useRef, useSyncExternalStore } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useSyncExternalStore } from 'react';
 import {
   Button,
   Callout,
@@ -21,6 +21,8 @@ import {
   showDesktopNotification
 } from '../platform/bridge.js';
 import { useL10n } from '../l10n';
+import { formatFileSize } from '../cryptoMedia.js';
+import { clearMediaCache, getMediaCacheUsage } from '../platform/mediaCache.js';
 import { getTheme, setTheme, subscribeTheme } from './theme.js';
 
 export default function ProfileModal({
@@ -58,6 +60,36 @@ export default function ProfileModal({
 
   const [perm, setPerm] = useState(() => getNotificationPermission());
   const [testHint, setTestHint] = useState('');
+
+  // 媒体缓存占用与清除
+  const [mediaUsage, setMediaUsage] = useState(null);
+  const [clearingMedia, setClearingMedia] = useState(false);
+
+  const refreshMediaUsage = useCallback(async () => {
+    try {
+      const bytes = await getMediaCacheUsage(me?.userId);
+      setMediaUsage(bytes);
+    } catch (_) {
+      setMediaUsage(null);
+    }
+  }, [me?.userId]);
+
+  useEffect(() => {
+    refreshMediaUsage();
+  }, [refreshMediaUsage]);
+
+  const handleClearMediaCache = async () => {
+    setClearingMedia(true);
+    try {
+      await clearMediaCache(me?.userId);
+      await refreshMediaUsage();
+      setFeedback({ intent: Intent.SUCCESS, text: t('Media cache cleared') });
+    } catch (_) {
+      setFeedback({ intent: Intent.DANGER, text: t('Failed to clear media cache') });
+    } finally {
+      setClearingMedia(false);
+    }
+  };
 
   const cleanBase = (baseUrl || '').replace(/\/$/, '');
   const shownName = profile?.displayname || me?.userId || '';
@@ -433,6 +465,29 @@ export default function ProfileModal({
                   ]}
                   aria-label={t('Interface Theme')}
                 />
+              </span>
+            </div>
+
+            <div className="wc-prof-row">
+              <span className="wc-prof-row-label">
+                <Icon icon="database" size={13} /> {t('Media Cache')}
+              </span>
+              <span className="wc-prof-row-val">
+                <span style={{ marginRight: '8px' }}>
+                  {mediaUsage == null ? '—' : formatFileSize(mediaUsage)}
+                </span>
+                <Button
+                  size="small"
+                  variant="minimal"
+                  icon="trash"
+                  intent="warning"
+                  loading={clearingMedia}
+                  disabled={mediaUsage === 0}
+                  title={t('Clear decrypted media cache for this account')}
+                  onClick={handleClearMediaCache}
+                >
+                  {t('Clear')}
+                </Button>
               </span>
             </div>
           </div>
