@@ -146,6 +146,22 @@ function getDecryptedTempDir() {
   return path.join(app.getPath('temp'), 'enterprise-im-decrypted');
 }
 
+// 解密媒体缓存目录（持久保留，不做启动清理；可通过设置页清空）
+function getMediaCacheDir() {
+  return path.join(app.getPath('userData'), 'media');
+}
+
+// 用户缓存子目录名：userId（如 @alice:corp.com）清洗为文件系统安全字符串
+function getMediaCacheUserDir(userId) {
+  const safeUser = String(userId || '')
+    .replace(/[^a-zA-Z0-9._=-]/g, '_')
+    .replace(/^\.+/, '_');
+  if (!safeUser || safeUser === '.' || safeUser === '..') {
+    throw new Error('Invalid media cache user id');
+  }
+  return path.join(getMediaCacheDir(), safeUser);
+}
+
 function readConfig() {
   try {
     const raw = fs.readFileSync(getConfigPath(), 'utf8');
@@ -556,6 +572,53 @@ function registerIpcHandlers() {
       throw new Error(errMsg);
     }
     return targetPath;
+  });
+
+  // ==================== Decrypted Media Cache (userData/media/<userId>) ====================
+  // key 为渲染进程算好的 sha256(userId+mxcUrl) hex；Matrix 媒体不可变，缓存安全。
+  // 缓存按登录用户分目录隔离；写入采用临时文件 + rename 原子替换；目录/文件权限 0700/0600。
+
+  ipcMain.handle('desktop:media-cache-read', async (_event, payload) => {
+    const key = String(payload?.key || '');
+    if (!/^[0-9a-f]{64}$/.test(key)) {
+      return { ok: false };
+    }
+    try {
+      const data = await fs.promises.readFile(path.join(getMediaCacheUserDir(payload?.userId), key));
+      return { ok: true, data };
+    } catch (_) {
+      return { ok: false };
+    }
+  });
+
+  ipcMain.handle('desktop:media-cache-write', async (_event, payload) => {
+    const key = String(payload?.key || '');
+    const bytes = payload?.data;
+    if (!/^[0-9a-f]{64}$/.test(key) || !bytes || bytes.byteLength === 0) {
+      return { ok: false };
+    }
+    if (bytes.byteLength > 128 * 1024 * 1024) {
+      return { ok: false };
+    }
+    try {
+      const dir = getMediaCacheUserDir(payload?.userId);
+      await fs.promises.mkdir(dir, { recursive: true, mode: 0o700 });
+      const tmpPath = path.join(dir, `${key}.tmp`);
+      await fs.promises.writeFile(tmpPath, Buffer.from(bytes), { mode: 0o600 });
+      await fs.promises.rename(tmpPath, path.join(dir, key));
+      return { ok: true };
+    } catch (_) {
+      return { ok: false };
+    }
+  });
+
+  ipcMain.handle('desktop:media-cache-clear', async (_event, userId) => {
+    try {
+      await fs.promises.rm(getMediaCacheUserDir(userId), { recursive: true, force: true });
+      return { ok: true };
+    } catch (_) {
+      return { ok: false };
+    }
   });
 }
 

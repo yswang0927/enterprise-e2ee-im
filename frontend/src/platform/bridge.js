@@ -266,6 +266,46 @@ export async function openDecryptedFile({ fileName, data }) {
   return null;
 }
 
+// ==================== Decrypted Media Cache (desktop: userData/media/<userId>) ====================
+
+/**
+ * 读取桌面端媒体缓存文件。key 必须是 64 位 hex（sha256 of userId+mxcUrl），
+ * 未命中/非桌面端/读取失败一律返回 null。
+ */
+export async function readMediaCacheFile(userId, key) {
+  const api = getDesktopApi();
+  if (!api?.mediaCacheRead) return null;
+  try {
+    const res = await api.mediaCacheRead(userId, key);
+    return res?.ok && res.data ? res.data : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/** 写入桌面端媒体缓存文件，返回是否成功（web 端返回 false，由调用方回退 IndexedDB） */
+export async function writeMediaCacheFile(userId, key, data) {
+  const api = getDesktopApi();
+  if (!api?.mediaCacheWrite) return false;
+  try {
+    const res = await api.mediaCacheWrite(userId, key, data);
+    return Boolean(res?.ok);
+  } catch (_) {
+    return false;
+  }
+}
+
+/** 清除指定用户的媒体缓存目录 */
+export async function clearMediaCacheFiles(userId) {
+  const api = getDesktopApi();
+  if (!api?.mediaCacheClear) return;
+  try {
+    await api.mediaCacheClear(userId);
+  } catch (_) {
+    // ignore
+  }
+}
+
 // ==================== Local Decrypted Message Search (SQLite FTS5 on Desktop) ====================
 
 export async function indexSearchMessages(userId, items) {

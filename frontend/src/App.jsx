@@ -8,6 +8,7 @@ import {
   formatFileSize,
   readImageDimensions
 } from './cryptoMedia.js';
+import { getMediaCache, putMediaCache, clearMediaCache } from './platform/mediaCache.js';
 
 import {
   isDesktop,
@@ -309,7 +310,7 @@ const SAFE_AUDIO_MIMES = new Set([
   'audio/flac'
 ]);
 
-function MediaAttachment({ content, baseUrl, accessToken }) {
+function MediaAttachment({ content, baseUrl, accessToken, userId }) {
   const { t } = useL10n();
   const [objectUrl, setObjectUrl] = useState(null);
   const [error, setError] = useState('');
@@ -336,15 +337,21 @@ function MediaAttachment({ content, baseUrl, accessToken }) {
       setLoading(true);
       setError('');
       try {
-        const httpUrl = mxcToDownloadUrl(baseUrl, mxcUrl);
-        if (!httpUrl) throw new Error(t('Invalid mxc:// URL'));
-        const res = await fetch(httpUrl, {
-          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
-        });
-        if (!res.ok) throw new Error(t('Download failed ({status})', { status: res.status }));
-        let buf = await res.arrayBuffer();
-        if (parsedEncFile) {
-          buf = await decryptAttachment(buf, parsedEncFile);
+        // 先查本地缓存（内存 → userData/media/<用户名> / IndexedDB），未命中才下载 + 解密
+        let buf = await getMediaCache(userId, mxcUrl);
+        if (!buf) {
+          const httpUrl = mxcToDownloadUrl(baseUrl, mxcUrl);
+          if (!httpUrl) throw new Error(t('Invalid mxc:// URL'));
+          const res = await fetch(httpUrl, {
+            headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
+          });
+          if (!res.ok) throw new Error(t('Download failed ({status})', { status: res.status }));
+          buf = await res.arrayBuffer();
+          if (parsedEncFile) {
+            buf = await decryptAttachment(buf, parsedEncFile);
+          }
+          // 解密成功后写缓存（Matrix 媒体不可变，缓存安全）；失败静默
+          putMediaCache(userId, mxcUrl, buf);
         }
         decryptedBufRef.current = buf;
         const blob = new Blob([buf], { type: safeBlobMime });
@@ -1802,6 +1809,8 @@ export default function App() {
     if (logoutUserId) {
       await deleteAccountIndexedDBs(logoutUserId);
       await clearSearchIndex(logoutUserId);
+      // 清除该账号的解密媒体缓存（userData/media/<userId> / IndexedDB）
+      await clearMediaCache(logoutUserId);
       const remaining = removeSavedSession(logoutUserId);
       await saveSessionsToBridge(remaining);
       setSavedSessions(remaining);
@@ -1892,19 +1901,25 @@ export default function App() {
     }
     let active = true;
     let createdUrl = null;
-    const httpUrl = mxcToDownloadUrl(baseUrl, mxc);
-    if (!httpUrl) {
-      setAvatarObjectUrl(null);
-      return;
+
+    async function loadAvatar() {
+      // 头像未加密，但同样走媒体缓存：避免每次登录都重新下载
+      let buf = await getMediaCache(me?.userId, mxc);
+      if (!buf) {
+        const httpUrl = mxcToDownloadUrl(baseUrl, mxc);
+        if (!httpUrl) return;
+        const res = await fetch(httpUrl, { headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) return;
+        buf = await res.arrayBuffer();
+        putMediaCache(me?.userId, mxc, buf);
+      }
+      if (!active || !buf) return;
+      const blob = new Blob([buf]);
+      createdUrl = URL.createObjectURL(blob);
+      setAvatarObjectUrl(createdUrl);
     }
-    fetch(httpUrl, { headers: { Authorization: `Bearer ${token}` } })
-      .then((res) => (res.ok ? res.blob() : null))
-      .then((blob) => {
-        if (!active || !blob) return;
-        createdUrl = URL.createObjectURL(blob);
-        setAvatarObjectUrl(createdUrl);
-      })
-      .catch(() => { });
+
+    loadAvatar();
     return () => {
       active = false;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
@@ -2599,6 +2614,7 @@ export default function App() {
                 content={content}
                 baseUrl={baseUrl}
                 accessToken={me.accessToken}
+                userId={me.userId}
               />
             )}
             onRegisterScrollToEvent={(fn) => {
