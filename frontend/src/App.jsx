@@ -12,6 +12,7 @@ import { getMediaCache, putMediaCache, clearMediaCache } from './platform/mediaC
 
 import {
   isDesktop,
+  isMobileApp,
   getInitialBaseUrl,
   getDeviceDisplayName,
   getPlatformConfig,
@@ -479,6 +480,7 @@ export default function App() {
   const [logsOpen, setLogsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [profileInitialTab, setProfileInitialTab] = useState('info');
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [myProfile, setMyProfile] = useState({ displayname: '', avatarUrl: null });
@@ -1451,7 +1453,7 @@ export default function App() {
 
         const cfg = await getPlatformConfig();
         setNotificationsEnabled(cfg?.notificationsEnabled !== false);
-        if (isDesktop() && cfg?.homeserverUrl) {
+        if ((isDesktop() || isMobileApp()) && cfg?.homeserverUrl) {
           setBaseUrl(cfg.homeserverUrl);
         }
 
@@ -1575,7 +1577,7 @@ export default function App() {
     try {
       const cleanBaseUrl = baseUrl.trim().replace(/\/$/, '');
       const cleanUser = username.trim();
-      if (isDesktop()) {
+      if (isDesktop() || isMobileApp()) {
         void persistHomeserverUrl(cleanBaseUrl);
       }
 
@@ -2437,9 +2439,9 @@ export default function App() {
                 {savedList.map((sess) => (
                   <Tag
                     key={sess.userId}
-                    interactive
-                    large
-                    minimal
+                    interactive={true}
+                    size="large"
+                    minimal={true}
                     intent={Intent.PRIMARY}
                     icon="user"
                     onClick={() => !loggingIn && handleResumeSession(sess)}
@@ -2456,7 +2458,7 @@ export default function App() {
           <FormGroup label={t('Account')} labelFor="login-user" style={{ marginBottom: '12px' }}>
             <InputGroup
               id="login-user"
-              large
+              size="large"
               leftIcon="user"
               placeholder={t('Username or @user:im.local')}
               value={username}
@@ -2469,7 +2471,7 @@ export default function App() {
           <FormGroup label={t('Password')} labelFor="login-pwd" style={{ marginBottom: '14px' }}>
             <InputGroup
               id="login-pwd"
-              large
+              size="large"
               type="password"
               leftIcon="lock"
               placeholder={t('Enter login password')}
@@ -2548,11 +2550,13 @@ export default function App() {
         activeNav={activeNav}
         onSelectNav={setActiveNav}
         totalUnread={totalUnread}
-        onOpenProfile={() => setProfileOpen(true)}
+        onOpenProfile={() => {
+          setProfileInitialTab('info');
+          setProfileOpen(true);
+        }}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenSettings={() => setLogsOpen(true)}
         onSwitchAccount={handleSwitchAccount}
-        onLogout={() => setLogoutConfirmOpen(true)}
       />
 
       {activeNav === 'contacts' ? (
@@ -2704,6 +2708,11 @@ export default function App() {
             setModalMode('restore-key');
           }}
           onProfileUpdated={(next) => setMyProfile(next)}
+          onLogout={() => {
+            setProfileOpen(false);
+            setLogoutConfirmOpen(true);
+          }}
+          initialTab={profileInitialTab}
           onLog={addLog}
           onClose={() => setProfileOpen(false)}
         />
@@ -2885,7 +2894,8 @@ export default function App() {
               style={{ marginTop: '8px' }}
               onClick={() => {
                 setLogoutConfirmOpen(false);
-                setLogsOpen(true);
+                setProfileInitialTab('security');
+                setProfileOpen(true);
               }}
             />
           </Callout>

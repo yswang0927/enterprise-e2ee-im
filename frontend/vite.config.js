@@ -21,9 +21,10 @@ function adminSpaFallbackPlugin() {
 
 export default defineConfig(() => {
   const isElectron = process.env.BUILD_TARGET === 'electron';
+  const isMobile = process.env.BUILD_TARGET === 'mobile';
 
   return {
-    plugins: [react(), ...(isElectron ? [] : [adminSpaFallbackPlugin()])],
+    plugins: [react(), ...(isElectron || isMobile ? [] : [adminSpaFallbackPlugin()])],
     optimizeDeps: {
       // Critical: do not pre-bundle matrix-sdk-crypto-wasm so its .wasm binary loads cleanly
       exclude: ['@matrix-org/matrix-sdk-crypto-wasm']
@@ -47,10 +48,12 @@ export default defineConfig(() => {
       }
     },
     build: {
-      outDir: isElectron ? '../desktop/renderer' : '../src/main/resources/static',
+      // mobile → frontend/dist（供 Capacitor webDir 使用）；
+      // electron → desktop/renderer；默认（Web 服务端部署）→ Spring Boot 静态资源目录
+      outDir: isElectron ? '../desktop/renderer' : isMobile ? 'dist' : '../src/main/resources/static',
       emptyOutDir: true,
       rollupOptions: {
-        input: isElectron
+        input: isElectron || isMobile
           ? { main: resolve(__dirname, 'index.html') }
           : {
               main: resolve(__dirname, 'index.html'),

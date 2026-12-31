@@ -8,6 +8,7 @@
     "build": "vite build",
     "build:electron": "BUILD_TARGET=electron vite build",
     "build:renderer": "BUILD_TARGET=electron vite build",
+    "build:mobile": "BUILD_TARGET=mobile vite build",
     "preview": "vite preview",
     "extract-l10n": "node scripts/extract-l10n.js"
   },

@@ -7,7 +7,10 @@ log
 .project
 frontend/node_modules
 frontend/node
+frontend/dist
 desktop/node_modules
 desktop/renderer
 desktop/dist
+mobile/node_modules
+mobile/android
 src/main/resources/static

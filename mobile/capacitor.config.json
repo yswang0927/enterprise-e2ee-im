@@ -1,0 +1,13 @@
+{
+  "appId": "com.enterprise.e2eeim",
+  "appName": "E2EE IM",
+  "webDir": "../frontend/dist",
+  "android": {
+    "allowMixedContent": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "cleartext": true,
+    "androidScheme": "https"
+  }
+}
