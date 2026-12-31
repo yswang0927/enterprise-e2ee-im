@@ -35,7 +35,7 @@ import ConversationList from './client/ConversationList.jsx';
 import ContactsView from './client/ContactsView.jsx';
 import ChatPanel from './client/ChatPanel.jsx';
 import RoomDrawer from './client/RoomDrawer.jsx';
-import SettingsModal from './client/SettingsModal.jsx';
+import LogModal from './client/LogModal.jsx';
 import CreateGroupModal from './client/CreateGroupModal.jsx';
 import SearchModal from './client/SearchModal.jsx';
 import ProfileModal from './client/ProfileModal.jsx';
@@ -476,7 +476,7 @@ export default function App() {
   // WeCom-style workbench state
   const [activeNav, setActiveNav] = useState('messages');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [logsOpen, setLogsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
@@ -1782,7 +1782,7 @@ export default function App() {
     setGeneratedRecoveryKey('');
     setRestoreKeyInput('');
     setDrawerOpen(false);
-    setSettingsOpen(false);
+    setLogsOpen(false);
     setSearchOpen(false);
     setProfileOpen(false);
     setCreateGroupOpen(false);
@@ -2550,7 +2550,7 @@ export default function App() {
         totalUnread={totalUnread}
         onOpenProfile={() => setProfileOpen(true)}
         onOpenSearch={() => setSearchOpen(true)}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => setLogsOpen(true)}
         onSwitchAccount={handleSwitchAccount}
         onLogout={() => setLogoutConfirmOpen(true)}
       />
@@ -2676,11 +2676,11 @@ export default function App() {
         </div>
       )}
 
-      {settingsOpen && (
-        <SettingsModal
+      {logsOpen && (
+        <LogModal
           logs={logs}
           onClearLogs={() => setLogs([])}
-          onClose={() => setSettingsOpen(false)}
+          onClose={() => setLogsOpen(false)}
         />
       )}
 
@@ -2885,7 +2885,7 @@ export default function App() {
               style={{ marginTop: '8px' }}
               onClick={() => {
                 setLogoutConfirmOpen(false);
-                setSettingsOpen(true);
+                setLogsOpen(true);
               }}
             />
           </Callout>

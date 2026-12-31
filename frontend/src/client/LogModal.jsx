@@ -2,7 +2,7 @@ import React from 'react';
 import { Button, Dialog, DialogBody, DialogFooter } from '@blueprintjs/core';
 import { useL10n } from '../l10n';
 
-export default function SettingsModal({
+export default function LogModal({
   logs,
   onClearLogs,
   onClose
