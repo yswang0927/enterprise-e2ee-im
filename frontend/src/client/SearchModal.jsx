@@ -127,7 +127,7 @@ export default function SearchModal({ userId, rooms, currentRoomId, onSelectResu
               >
                 <div className="wc-search-item-head">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Tag minimal intent={Intent.PRIMARY}>{item.roomName || item.roomId}</Tag>
+                    <Tag minimal={true} intent={Intent.PRIMARY}>{item.roomName || item.roomId}</Tag>
                     <span className="wc-search-sender">{item.sender}</span>
                   </div>
                   <span className="wc-search-time">{formatResultTime(item.ts, lang)}</span>

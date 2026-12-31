@@ -157,7 +157,7 @@ export default function VirtualSelect({
       groupContent={(groupIndex) => (
         <div className="wc-dept-title wc-dept-sticky">
           <span>{groups[groupIndex] || ''}</span>
-          <Tag minimal round>{groupCounts[groupIndex] ?? 0}</Tag>
+          <Tag minimal={true} round>{groupCounts[groupIndex] ?? 0}</Tag>
         </div>
       )}
       itemContent={(index) => renderRow(flatItems[index], index)}

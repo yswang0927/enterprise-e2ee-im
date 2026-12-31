@@ -78,7 +78,7 @@ export default function CreateGroupModal({ directory, onClose, onConfirm }) {
                     style={{ marginBottom: 0, flex: 1 }}
                     label={getLabel(u)}
                   />
-                  <Tag className="vms-row-meta" minimal style={{ cursor: 'pointer' }} onClick={toggle}>
+                  <Tag className="vms-row-meta" minimal={true} style={{ cursor: 'pointer' }} onClick={toggle}>
                     {getGroup(u)}
                   </Tag>
                 </div>

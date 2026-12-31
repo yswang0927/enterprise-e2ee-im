@@ -87,7 +87,7 @@ export default function ContactsView({
               groupContent={(groupIndex) => (
                 <div className="wc-dept-title wc-dept-sticky">
                   <span>{groups[groupIndex]}</span>
-                  <Tag minimal round>{groupCounts[groupIndex]}</Tag>
+                  <Tag minimal={true} round>{groupCounts[groupIndex]}</Tag>
                 </div>
               )}
               itemContent={(index) => {
@@ -144,7 +144,7 @@ export default function ContactsView({
             <h3>{selectedUser.display_name || selectedUser.user_id}</h3>
             <div className="wc-profile-id">{selectedUser.user_id}</div>
             <div className="wc-profile-dept">
-              <Tag icon="office" minimal intent={Intent.PRIMARY}>
+              <Tag icon="office" minimal={true} intent={Intent.PRIMARY}>
                 {selectedUser.department || t('Unassigned')}
               </Tag>
             </div>

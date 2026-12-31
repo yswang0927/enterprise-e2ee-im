@@ -492,7 +492,7 @@ function OverviewPanel({ token, onAuthExpired, notify }) {
       <Card elevation={Elevation.ONE}>
         <div className="admin-section-header" style={{ marginBottom: '12px' }}>
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>{t('Cluster & Security Policy Status')}</h3>
-          <Tag intent={data.runtime?.cluster_mode === 'hazelcast' ? Intent.SUCCESS : Intent.NONE} minimal>
+          <Tag intent={data.runtime?.cluster_mode === 'hazelcast' ? Intent.SUCCESS : Intent.NONE} minimal={true}>
             {t('Mode: {mode}', { mode: data.runtime?.cluster_mode || 'local' })}
           </Tag>
         </div>
@@ -508,7 +508,7 @@ function OverviewPanel({ token, onAuthExpired, notify }) {
           <div className="admin-runtime-item">
             <div className="admin-runtime-key">{t('Cluster Leader Node')}</div>
             <div className="admin-runtime-val">
-              <Tag intent={data.runtime?.cluster_leader ? Intent.SUCCESS : Intent.NONE} minimal>
+              <Tag intent={data.runtime?.cluster_leader ? Intent.SUCCESS : Intent.NONE} minimal={true}>
                 {data.runtime?.cluster_leader ? 'Leader' : 'Member'}
               </Tag>
             </div>
@@ -516,7 +516,7 @@ function OverviewPanel({ token, onAuthExpired, notify }) {
           <div className="admin-runtime-item">
             <div className="admin-runtime-key">{t('1v1 DM auto-join (dm-auto-join)')}</div>
             <div className="admin-runtime-val">
-              <Tag intent={data.runtime?.dm_auto_join ? Intent.PRIMARY : Intent.NONE} minimal>
+              <Tag intent={data.runtime?.dm_auto_join ? Intent.PRIMARY : Intent.NONE} minimal={true}>
                 {data.runtime?.dm_auto_join ? t('Enabled (auto join)') : t('Disabled (standard invite)')}
               </Tag>
             </div>
@@ -524,7 +524,7 @@ function OverviewPanel({ token, onAuthExpired, notify }) {
           <div className="admin-runtime-item">
             <div className="admin-runtime-key">{t('Group auto-join (group-auto-join)')}</div>
             <div className="admin-runtime-val">
-              <Tag intent={data.runtime?.group_auto_join ? Intent.PRIMARY : Intent.NONE} minimal>
+              <Tag intent={data.runtime?.group_auto_join ? Intent.PRIMARY : Intent.NONE} minimal={true}>
                 {data.runtime?.group_auto_join ? t('Enabled (auto accept)') : t('Disabled (standard invite)')}
               </Tag>
             </div>
@@ -532,7 +532,7 @@ function OverviewPanel({ token, onAuthExpired, notify }) {
           <div className="admin-runtime-item">
             <div className="admin-runtime-key">{t('Open self-registration (registration-enabled)')}</div>
             <div className="admin-runtime-val">
-              <Tag intent={data.runtime?.registration_enabled ? Intent.WARNING : Intent.SUCCESS} minimal>
+              <Tag intent={data.runtime?.registration_enabled ? Intent.WARNING : Intent.SUCCESS} minimal={true}>
                 {data.runtime?.registration_enabled ? t('Open') : t('Closed (admin-only creation)')}
               </Tag>
             </div>
@@ -881,7 +881,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                       <td className="admin-mono">
                         {u.user_id}
                         {isSelf && (
-                          <Tag intent={Intent.PRIMARY} minimal style={{ marginLeft: '6px' }}>
+                          <Tag intent={Intent.PRIMARY} minimal={true} style={{ marginLeft: '6px' }}>
                             {t('Current')}
                           </Tag>
                         )}
@@ -889,13 +889,13 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                       <td>{u.display_name || '-'}</td>
                       <td>{u.department || <span className="admin-muted">{t('Unassigned')}</span>}</td>
                       <td>
-                        <Tag intent={u.role === 'ADMIN' ? Intent.PRIMARY : Intent.NONE} minimal>
+                        <Tag intent={u.role === 'ADMIN' ? Intent.PRIMARY : Intent.NONE} minimal={true}>
                           {u.role}
                         </Tag>
                       </td>
                       <td>
                         <div className="admin-status-tags">
-                          <Tag intent={u.disabled ? Intent.DANGER : Intent.SUCCESS} minimal>
+                          <Tag intent={u.disabled ? Intent.DANGER : Intent.SUCCESS} minimal={true}>
                             {u.disabled ? t('Disabled') : t('Active')}
                           </Tag>
                           {u.locked && (
@@ -916,7 +916,7 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                       </td>
                       <td className="admin-muted">{formatDateTime(u.created_at, lang)}</td>
                       <td>
-                        <ButtonGroup minimal>
+                        <ButtonGroup variant="minimal">
                           <Button size="small" icon="edit" text={t('Edit')} onClick={() => openEditDialog(u)} />
                           <Button
                             size="small"
@@ -1232,14 +1232,14 @@ function UsersPanel({ token, adminMe, onAuthExpired, notify }) {
                     </div>
                     <Divider style={{ margin: '8px 0' }} />
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '6px' }}>
-                      <Tag minimal intent={d.has_e2ee_keys ? Intent.SUCCESS : Intent.WARNING}>
+                      <Tag minimal={true} intent={d.has_e2ee_keys ? Intent.SUCCESS : Intent.WARNING}>
                         {d.has_e2ee_keys ? t('E2EE public key reported') : t('No E2EE public key')}
                       </Tag>
-                      <Tag minimal intent={Intent.NONE}>
+                      <Tag minimal={true} intent={Intent.NONE}>
                         {t('Valid tokens: {count}', { count: d.active_tokens ?? 0 })}
                       </Tag>
                       {isCurrentAdminDev && (
-                        <Tag minimal intent={Intent.PRIMARY}>
+                        <Tag minimal={true} intent={Intent.PRIMARY}>
                           {t('Current admin session')}
                         </Tag>
                       )}
@@ -1424,20 +1424,20 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
                     </td>
                     <td className="admin-mono">{item.client_ip || '-'}</td>
                     <td>
-                      <Tag minimal className="admin-mono">
+                      <Tag minimal={true} className="admin-mono">
                         {item.action}
                       </Tag>
                     </td>
                     <td>
                       {item.target_type && (
-                        <Tag minimal intent={Intent.NONE} style={{ marginRight: '6px' }}>
+                        <Tag minimal={true} intent={Intent.NONE} style={{ marginRight: '6px' }}>
                           {item.target_type}
                         </Tag>
                       )}
                       <span className="admin-mono">{item.target_id || '-'}</span>
                     </td>
                     <td>
-                      <Tag intent={outcomeIntent(item.outcome)} minimal>
+                      <Tag intent={outcomeIntent(item.outcome)} minimal={true}>
                         {item.outcome}
                       </Tag>
                     </td>
@@ -1505,7 +1505,7 @@ function AuditLogsPanel({ token, onAuthExpired, notify }) {
 
               <div className="admin-detail-label">{t('Action')}</div>
               <div className="admin-detail-val">
-                <Tag minimal className="admin-mono">{selectedLog.action}</Tag>
+                <Tag minimal={true} className="admin-mono">{selectedLog.action}</Tag>
               </div>
 
               <div className="admin-detail-label">{t('Outcome')}</div>
@@ -1665,7 +1665,7 @@ function RoomsPanel({ token, onAuthExpired, notify }) {
                   <tr key={r.room_id}>
                     <td className="admin-mono">{r.room_id}</td>
                     <td>
-                      <Tag minimal intent={r.is_direct ? Intent.PRIMARY : Intent.SUCCESS}>
+                      <Tag minimal={true} intent={r.is_direct ? Intent.PRIMARY : Intent.SUCCESS}>
                         {r.is_direct ? t('DM') : t('Group')}
                       </Tag>
                     </td>
@@ -1851,7 +1851,6 @@ export default function AdminApp() {
               id="admin-nav-tabs"
               selectedTabId={activeTab}
               onChange={(tabId) => setActiveTab(String(tabId))}
-              large={false}
             >
               <Tab id="overview" title={t('System Overview')} icon="dashboard" />
               <Tab id="users" title={t('Users')} icon="people" />

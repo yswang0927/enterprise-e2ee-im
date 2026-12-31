@@ -698,10 +698,10 @@ export default function ChatPanel({
               )}
               {currentRoom.name || currentRoom.roomId}
               {isPinned && (
-                <Tag minimal intent={Intent.PRIMARY} style={{ marginLeft: '8px' }}>{t('Pinned')}</Tag>
+                <Tag minimal={true} intent={Intent.PRIMARY} style={{ marginLeft: '8px' }}>{t('Pinned')}</Tag>
               )}
               {isMuted && (
-                <Tag minimal intent={Intent.WARNING} style={{ marginLeft: '6px' }}>{t('Muted')}</Tag>
+                <Tag minimal={true} intent={Intent.WARNING} style={{ marginLeft: '6px' }}>{t('Muted')}</Tag>
               )}
             </div>
             <div className="chat-sub">
@@ -868,7 +868,7 @@ export default function ChatPanel({
               </>
             )}
           </div>
-          {uploading && <Tag minimal intent={Intent.PRIMARY}>{t('Encrypting and uploading...')}</Tag>}
+          {uploading && <Tag minimal={true} intent={Intent.PRIMARY}>{t('Encrypting and uploading...')}</Tag>}
         </div>
 
         {voiceError && (

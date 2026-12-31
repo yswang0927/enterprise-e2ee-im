@@ -152,7 +152,7 @@ export default function RoomDrawer({
                       text={getLabel(u)}
                       onClick={toggle}
                     />
-                    <Tag className="vms-row-meta" minimal style={{ cursor: 'pointer' }} onClick={toggle}>
+                    <Tag className="vms-row-meta" minimal={true} style={{ cursor: 'pointer' }} onClick={toggle}>
                       {getGroup(u)}
                     </Tag>
                   </div>
@@ -185,9 +185,9 @@ export default function RoomDrawer({
               <div>
                 <div className="wc-member-name">
                   {m.name || m.userId}{' '}
-                  {isMe && <Tag minimal intent={Intent.PRIMARY}>{t('Me')}</Tag>}
-                  {targetPl >= 100 && <Tag minimal intent={Intent.WARNING}>{t('Owner')}</Tag>}
-                  {targetPl >= 50 && targetPl < 100 && <Tag minimal intent={Intent.SUCCESS}>{t('Admin')}</Tag>}
+                  {isMe && <Tag minimal={true} intent={Intent.PRIMARY}>{t('Me')}</Tag>}
+                  {targetPl >= 100 && <Tag minimal={true} intent={Intent.WARNING}>{t('Owner')}</Tag>}
+                  {targetPl >= 50 && targetPl < 100 && <Tag minimal={true} intent={Intent.SUCCESS}>{t('Admin')}</Tag>}
                 </div>
                 <div className="wc-member-sub">
                   {profile?.department || m.userId}
