@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Button, Callout, Icon, InputGroup, Intent, NonIdealState, Tag } from '@blueprintjs/core';
+import { Button, Callout, Icon, InputGroup, Intent, NonIdealState, NonIdealStateIconSize, Tag } from '@blueprintjs/core';
 import { useResizable } from './useResizable.js';
 import { useL10n } from '../l10n';
 
@@ -122,7 +122,7 @@ export default function ConversationList({
       <div className="wc-conv-scroll">
         {sortedRooms.length === 0 ? (
           <div style={{ paddingTop: '48px' }}>
-            <NonIdealState icon="chat" title={t('No matching conversations')} />
+            <NonIdealState icon="chat" iconSize={NonIdealStateIconSize.SMALL} title={t('No matching conversations')} />
           </div>
         ) : (
           sortedRooms.map((r) => {

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useSyncExternalStore } from 'react';
 import {
   Button,
   Callout,
@@ -21,6 +21,7 @@ import {
   showDesktopNotification
 } from '../platform/bridge.js';
 import { useL10n } from '../l10n';
+import { getTheme, setTheme, subscribeTheme } from './theme.js';
 
 export default function ProfileModal({
   me,
@@ -39,6 +40,7 @@ export default function ProfileModal({
   onClose
 }) {
   const { t, lang, setLang } = useL10n();
+  const theme = useSyncExternalStore(subscribeTheme, getTheme);
   const [activeTab, setActiveTab] = useState('info');
   const [displayName, setDisplayName] = useState(profile?.displayname || '');
   const [editingName, setEditingName] = useState(false);
@@ -413,6 +415,26 @@ export default function ProfileModal({
                 />
               </span>
             </div>
+
+            <div className="wc-prof-row">
+              <span className="wc-prof-row-label">
+                <Icon icon="contrast" size={13} /> {t('Interface Theme')}
+              </span>
+              <span className="wc-prof-row-val">
+                <HTMLSelect
+                  small
+                  fill={false}
+                  value={theme}
+                  onChange={(e) => setTheme(e.target.value)}
+                  options={[
+                    { value: 'light', label: t('Light') },
+                    { value: 'dark', label: t('Dark') },
+                    { value: 'system', label: t('Follow System') }
+                  ]}
+                  aria-label={t('Interface Theme')}
+                />
+              </span>
+            </div>
           </div>
         ) : activeTab === 'password' ? (
           <form onSubmit={handleChangePassword} className="wc-prof-pwd-form">
@@ -492,7 +514,7 @@ export default function ProfileModal({
                   />
                 </div>
               </div>
-              <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>
+              <div style={{ fontSize: '12px', color: 'var(--wc-text-2)', marginTop: '4px' }}>
                 {t('Popups for new messages and taskbar alerts')}
               </div>
               {testHint && (

@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { GroupedVirtuoso } from 'react-virtuoso';
-import { Button, Card, Elevation, InputGroup, Intent, NonIdealState, Tag } from '@blueprintjs/core';
+import { Button, Card, Elevation, InputGroup, Intent, NonIdealState, NonIdealStateIconSize, Tag } from '@blueprintjs/core';
 import { useResizable } from './useResizable.js';
 import UserAvatar from './UserAvatar.jsx';
 import { useL10n } from '../l10n';
@@ -78,7 +78,7 @@ export default function ContactsView({
         <div className="wc-contacts-virtuoso-wrap">
           {flatUsers.length === 0 ? (
             <div style={{ paddingTop: '48px' }}>
-              <NonIdealState icon="people" title={t('No matching contacts')} />
+              <NonIdealState icon="people" iconSize={NonIdealStateIconSize.SMALL} title={t('No matching contacts')} />
             </div>
           ) : (
             <GroupedVirtuoso
@@ -161,7 +161,7 @@ export default function ContactsView({
           </Card>
         ) : (
           <NonIdealState
-            icon="person"
+            icon="people"
             title={t('Company Directory')}
             description={t('Select a colleague by department to view profile or start an end-to-end encrypted DM')}
           />

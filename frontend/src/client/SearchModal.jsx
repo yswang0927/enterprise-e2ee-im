@@ -96,7 +96,7 @@ export default function SearchModal({ userId, rooms, currentRoomId, onSelectResu
           />
         </div>
 
-        <div style={{ marginBottom: '8px', fontSize: '12px', color: '#6b7280', display: 'flex', justifyContent: 'space-between' }}>
+        <div style={{ marginBottom: '8px', fontSize: '12px', color: 'var(--wc-text-2)', display: 'flex', justifyContent: 'space-between' }}>
           <span style={{ display: 'none' }}>
             {isDesktop()
               ? t('🛡 SQLite FTS5 local offline index (plaintext never leaves device)')

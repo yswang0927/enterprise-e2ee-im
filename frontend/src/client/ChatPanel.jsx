@@ -751,7 +751,7 @@ export default function ChatPanel({
           itemContent={renderTimelineItem}
           components={{
             Header: () => (
-              <div style={{ padding: '10px 20px 4px', textAlign: 'center', fontSize: '11px', color: '#9ca3af' }}>
+              <div style={{ padding: '10px 20px 4px', textAlign: 'center', fontSize: '11px', color: 'var(--wc-text-3)' }}>
                 {loadingHistory ? t('Loading earlier messages...') : hasMoreHistory ? t('Scroll up to load earlier messages') : t('All history loaded')}
               </div>
             )

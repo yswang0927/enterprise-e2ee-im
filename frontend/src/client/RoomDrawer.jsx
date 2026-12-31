@@ -210,7 +210,7 @@ export default function RoomDrawer({
       </div>
 
       {onLeaveRoom && (
-        <div className="wc-drawer-sec" style={{ borderTop: '1px solid #e5e7eb', borderBottom: 'none' }}>
+        <div className="wc-drawer-sec wc-drawer-sec-actions">
           <Button
             fill
             variant="minimal"
