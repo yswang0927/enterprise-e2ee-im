@@ -13,8 +13,7 @@ export default function SidebarNav({
   onOpenProfile,
   onOpenSearch,
   onOpenSettings,
-  onSwitchAccount,
-  onLogout
+  onSwitchAccount
 }) {
   const { t } = useL10n();
   const initial = (profile?.displayname || me?.userId || '?').replace(/^@/, '').charAt(0).toUpperCase();
@@ -108,18 +107,7 @@ export default function SidebarNav({
             </div>
           </Button>
         )}
-        <Button
-          variant="minimal"
-          intent={Intent.DANGER}
-          className="wc-rail-btn danger"
-          onClick={onLogout}
-          title={t('Log out and clear local encryption cache')}
-        >
-          <div className="wc-rail-btn-inner">
-            <Icon icon="power" size={18} />
-            <span className="wc-rail-label">{t('Log out')}</span>
-          </div>
-        </Button>
+        {/* 退出登录入口已移至「个人资料 → 安全与通知」卡片，避免侧边栏误触 */}
       </div>
     </nav>
   );
