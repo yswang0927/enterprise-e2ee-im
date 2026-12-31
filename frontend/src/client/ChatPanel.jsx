@@ -767,12 +767,12 @@ export default function ChatPanel({
           compact={true}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '12px' }}>
+            <span style={{ fontSize: '0.75rem' }}>
               {roomE2eeHint.type === 'warn'
                 ? roomE2eeHint.text
                 : t('{hint}; messages sent now will be stored in the local Outbox and sent end-to-end encrypted once the other party logs in and activates for the first time.', { hint: roomE2eeHint.text })}
             </span>
-            <Button size="small" icon="refresh" title={t('Refresh check')} onClick={() => onRefreshE2eeHint(currentRoom.roomId)} />
+            <Button size="small" icon="refresh" variant="minimal" title={t('Refresh check')} onClick={() => onRefreshE2eeHint(currentRoom.roomId)} />
           </div>
         </Callout>
       )}
