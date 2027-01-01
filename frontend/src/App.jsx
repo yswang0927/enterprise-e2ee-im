@@ -40,6 +40,8 @@ import LogModal from './client/LogModal.jsx';
 import CreateGroupModal from './client/CreateGroupModal.jsx';
 import SearchModal from './client/SearchModal.jsx';
 import ProfileModal from './client/ProfileModal.jsx';
+import MobileMeView from './client/MobileMeView.jsx';
+import { useIsMobile } from './client/useIsMobile.js';
 
 import { copyText } from "./client/utils.js";
 import { useL10n, translate } from './l10n';
@@ -475,6 +477,7 @@ export default function App() {
   const [logs, setLogs] = useState([]);
 
   // WeCom-style workbench state
+  const isMobile = useIsMobile();
   const [activeNav, setActiveNav] = useState('messages');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
@@ -2539,15 +2542,16 @@ export default function App() {
   }
 
   const totalUnread = Object.values(unreadMap).reduce((sum, n) => sum + (Number(n) || 0), 0);
+  const effectiveNav = !isMobile && activeNav === 'me' ? 'messages' : activeNav;
 
   return (
-    <div className={`wc-shell ${activeNav === 'messages' && currentRoomId ? 'mobile-in-room' : ''}`}>
+    <div className={`wc-shell ${effectiveNav === 'messages' && currentRoomId ? 'mobile-in-room' : ''}`}>
       <SidebarNav
         me={me}
         profile={myProfile}
         avatarObjectUrl={avatarObjectUrl}
         syncState={syncState}
-        activeNav={activeNav}
+        activeNav={effectiveNav}
         onSelectNav={setActiveNav}
         totalUnread={totalUnread}
         onOpenProfile={() => {
@@ -2559,7 +2563,26 @@ export default function App() {
         onSwitchAccount={handleSwitchAccount}
       />
 
-      {activeNav === 'contacts' ? (
+      {effectiveNav === 'me' ? (
+        <MobileMeView
+          me={me}
+          profile={myProfile}
+          avatarObjectUrl={avatarObjectUrl}
+          syncState={syncState}
+          backupVersion={backupVersion}
+          onOpenProfile={() => {
+            setProfileInitialTab('info');
+            setProfileOpen(true);
+          }}
+          onOpenSecurity={() => {
+            setProfileInitialTab('security');
+            setProfileOpen(true);
+          }}
+          onOpenSearch={() => setSearchOpen(true)}
+          onOpenLogs={() => setLogsOpen(true)}
+          onSwitchAccount={handleSwitchAccount}
+        />
+      ) : effectiveNav === 'contacts' ? (
         <ContactsView
           directory={directory}
           baseUrl={baseUrl}

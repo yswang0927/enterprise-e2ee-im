@@ -24,7 +24,7 @@ export default function SidebarNav({
       <div className="wc-rail-top">
         <Tooltip content={t('{name} · Click to view profile', { name: profile?.displayname || me?.userId })} position={Position.RIGHT}>
           <div
-            className="wc-avatar wc-avatar-clickable"
+            className="wc-avatar wc-avatar-clickable wc-desktop-only-rail"
             onClick={onOpenProfile}
             role="button"
             tabIndex={0}
@@ -70,7 +70,20 @@ export default function SidebarNav({
 
         <Button
           variant="minimal"
-          className="wc-rail-btn"
+          className={`wc-rail-btn wc-mobile-only-rail ${activeNav === 'me' ? 'active' : ''}`}
+          intent={activeNav === 'me' ? Intent.PRIMARY : Intent.NONE}
+          onClick={() => onSelectNav('me')}
+          title={t('Me')}
+        >
+          <div className="wc-rail-btn-inner">
+            <Icon icon="user" size={18} />
+            <span className="wc-rail-label">{t('Me')}</span>
+          </div>
+        </Button>
+
+        <Button
+          variant="minimal"
+          className="wc-rail-btn wc-desktop-only-rail"
           onClick={onOpenSearch}
           title={t('Search chat history (Ctrl/Cmd + K)')}
         >
@@ -82,7 +95,7 @@ export default function SidebarNav({
 
         <Button
           variant="minimal"
-          className="wc-rail-btn"
+          className="wc-rail-btn wc-desktop-only-rail"
           onClick={onOpenSettings}
           title={t('Diagnostic Logs')}
         >
@@ -93,7 +106,7 @@ export default function SidebarNav({
         </Button>
       </div>
 
-      <div className="wc-rail-bottom">
+      <div className="wc-rail-bottom wc-desktop-only-rail">
         {!me?.memoryMode && (
           <Button
             variant="minimal"

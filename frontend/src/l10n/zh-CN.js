@@ -593,5 +593,13 @@ export default {
   "📎 [Pending encrypted attachment] {name} ({size})": "📎 [待加密附件] {name} ({size})",
   "🔍 Current conversation in-memory index (desktop supports persistent SQLite FTS5 full-text search)": "🔍 当前会话内存索引（桌面端支持 SQLite FTS5 持久化全文检索）",
   "🖼 [Image] {name}": "🖼 [图片] {name}",
-  "🛡 SQLite FTS5 local offline index (plaintext never leaves device)": "🛡 SQLite FTS5 本机离线索引（明文不出设备）"
+  "🛡 SQLite FTS5 local offline index (plaintext never leaves device)": "🛡 SQLite FTS5 本机离线索引（明文不出设备）",
+  "Me": "我",
+  "Type a message...": "输入消息...",
+  "Online": "在线",
+  "Backup enabled": "已开启密钥备份",
+  "No key backup": "未开启密钥备份",
+  "Profile & Account": "个人资料与账号",
+  "Security & Notifications": "安全与通知",
+  "More actions": "更多操作"
 };

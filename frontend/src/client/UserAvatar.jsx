@@ -14,7 +14,7 @@ function setBoundedAvatarCache(key, url) {
     if (oldestUrl) {
       try {
         URL.revokeObjectURL(oldestUrl);
-      } catch (_) {}
+      } catch (_) { }
     }
   }
   avatarBlobCache.set(key, url);
@@ -98,7 +98,6 @@ export default function UserAvatar({
   return (
     <div
       className={`wc-msg-avatar ${className}`}
-      style={{ width: `${size}px`, height: `${size}px` }}
       title={displayName || userId}
     >
       {imgUrl ? <img src={imgUrl} alt={fallbackChar} /> : <span>{fallbackChar}</span>}

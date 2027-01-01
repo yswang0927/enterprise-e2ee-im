@@ -81,6 +81,17 @@ export default function ConversationList({
   return (
     <aside className="wc-list-pane" style={{ width: `${paneWidth}px` }}>
       <div className="wc-resize-handle-right" onMouseDown={onResizeMouseDown} title={t('Drag to resize')} />
+      <div className="wc-mobile-page-header">
+        <span className="wc-mobile-page-title">{t('Messages')}</span>
+        <Button
+          size="small"
+          variant="minimal"
+          icon="new-comment"
+          intent={Intent.PRIMARY}
+          onClick={onOpenCreateGroup}
+          title={t('Start Group Chat')}
+        />
+      </div>
       <div className="wc-list-header">
         <InputGroup
           leftIcon="search"

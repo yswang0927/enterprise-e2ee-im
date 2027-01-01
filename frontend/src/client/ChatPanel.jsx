@@ -4,6 +4,7 @@ import { Button, ButtonGroup, Callout, Icon, Intent, NonIdealState, PopoverNext,
 import UserAvatar from './UserAvatar.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
 import { useResizable } from './useResizable.js';
+import { useIsMobile } from './useIsMobile.js';
 import { useL10n } from '../l10n';
 
 function formatFriendlyTime(ts, lang) {
@@ -86,8 +87,10 @@ export default function ChatPanel({
   onUploadFileDirect
 }) {
   const { t, lang } = useL10n();
+  const isMobile = useIsMobile();
   const [dragOver, setDragOver] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [mobilePlusOpen, setMobilePlusOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [voiceError, setVoiceError] = useState('');
@@ -331,7 +334,7 @@ export default function ChatPanel({
   const scrollTimelineToBottom = useCallback(() => {
     try {
       virtuosoRef.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'auto' });
-    } catch (_) {}
+    } catch (_) { }
   }, []);
 
   // 切换会话：重置并在下一帧滚到底（解密/图片加载后的高度变化由 followOutput 兜底）
@@ -507,9 +510,9 @@ export default function ChatPanel({
             {isGroupStart && (
               <div className="wc-msg-author">
                 <span>{senderProf.displayName}</span>
-                {msgTs > 0 && (
-                  <span className="wc-msg-time" title={formatFullTime(msgTs)}>
-                    {formatFriendlyTime(msgTs)}
+                {msgTs > 0 && !(isMobile && showTimeDivider) && (
+                  <span className="wc-msg-time" title={formatFullTime(msgTs, lang)}>
+                    {formatFriendlyTime(msgTs, lang)}
                   </span>
                 )}
               </div>
@@ -557,7 +560,7 @@ export default function ChatPanel({
                   <span
                     className="fb-e2ee-dot"
                     title={t('E2EE verified and encrypted')}
-                    style={{display:'none'}}
+                    style={{ display: 'none' }}
                   >
                     <Icon icon="lock" size={10} />
                   </span>
@@ -728,9 +731,11 @@ export default function ChatPanel({
           />
           <Button
             size="small"
-            icon="panel-stats"
+            variant={isMobile ? 'minimal' : 'solid'}
+            icon={isMobile ? 'more' : 'panel-stats'}
             intent={drawerOpen ? Intent.PRIMARY : Intent.NONE}
-            text={t('Group Details')}
+            text={isMobile ? undefined : t('Group Details')}
+            title={t('Group Details')}
             onClick={onToggleDrawer}
           />
         </div>
@@ -740,7 +745,7 @@ export default function ChatPanel({
         <Virtuoso
           key={currentRoom.roomId}
           ref={virtuosoRef}
-          style={{ height: '100%', width: '100%', overflowX: 'hidden'}}
+          style={{ height: '100%', width: '100%', overflowX: 'hidden' }}
           data={timelineItems}
           firstItemIndex={firstItemIndex}
           initialTopMostItemIndex={Math.max(0, timelineItems.length - 1)}
@@ -797,116 +802,233 @@ export default function ChatPanel({
       )}
 
       <form
-        className="wc-composer-box"
-        style={{ height: `${composerHeight}px` }}
+        className={`wc-composer-box ${isMobile ? 'mobile-compact' : ''}`}
+        style={isMobile ? undefined : { height: `${composerHeight}px` }}
         onSubmit={onSendMessage}
       >
-        <div
-          className="wc-resize-handle-top"
-          onMouseDown={onComposerResizeMouseDown}
-          title={t('Drag to resize composer')}
-        />
+        {!isMobile && (
+          <div
+            className="wc-resize-handle-top"
+            onMouseDown={onComposerResizeMouseDown}
+            title={t('Drag to resize composer')}
+          />
+        )}
         <input
           ref={imageInputRef}
           type="file"
           accept="image/*"
           multiple
           style={{ display: 'none' }}
-          onChange={handleImageFilesSelected}
+          onChange={(e) => {
+            setMobilePlusOpen(false);
+            handleImageFilesSelected(e);
+          }}
         />
         <input
           ref={fileInputRef}
           type="file"
           multiple
           style={{ display: 'none' }}
-          onChange={onFileSelected}
-        />
-
-        <div className="wc-composer-toolbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <PopoverNext
-              isOpen={emojiOpen}
-              onInteraction={(next) => setEmojiOpen(next)}
-              placement={PopoverNextPlacement.TOP_START}
-              content={<EmojiPicker onSelect={insertEmoji} />}
-            >
-              <Button size="small" variant="minimal" icon="emoji" text={t('Emoji')} title={t('Insert Emoji')} />
-            </PopoverNext>
-
-            <Button
-              size="small"
-              variant="minimal"
-              icon="media"
-              text={t('Image')}
-              disabled={uploading}
-              onClick={() => imageInputRef.current?.click()}
-              title={t('Insert image')}
-            />
-            <Button
-              size="small"
-              variant="minimal"
-              icon="paperclip"
-              text={t('File')}
-              disabled={uploading}
-              onClick={() => fileInputRef.current?.click()}
-              title={t('Insert file')}
-            />
-            <Button
-              size="small"
-              variant="minimal"
-              icon={recording ? 'stop' : 'microphone'}
-              intent={recording ? Intent.DANGER : Intent.NONE}
-              text={recording ? t('Recording {time}', { time: `${Math.floor(recordSeconds / 60)}:${String(recordSeconds % 60).padStart(2, '0')}` }) : t('Voice')}
-              disabled={uploading}
-              onClick={() => (recording ? stopVoiceRecording(false) : startVoiceRecording())}
-              title={recording ? t('Click to stop and send voice') : t('Record encrypted voice message')}
-            />
-            {recording && (
-              <>
-                <Button size="small" intent={Intent.PRIMARY} text={t('Send voice')} onClick={() => stopVoiceRecording(false)} />
-                <Button size="small" variant="minimal" intent={Intent.DANGER} text={t('Cancel')} onClick={() => stopVoiceRecording(true)} />
-              </>
-            )}
-          </div>
-          {uploading && <Tag minimal={true} intent={Intent.PRIMARY}>{t('Encrypting and uploading...')}</Tag>}
-        </div>
-
-        {voiceError && (
-          <Callout intent={Intent.WARNING} icon="warning-sign" compact={true} style={{ marginBottom: '6px' }}>
-            <div className="space-between">
-              <div className="flex-1">{voiceError}</div>
-              <Button size="small" variant="minimal" icon="cross" intent={Intent.WARNING} onClick={() => setVoiceError('')} />
-            </div>
-          </Callout>
-        )}
-
-        <TextArea
-          inputRef={textareaRef}
-          fill
-          rows={3}
-          className="wc-composer-textarea"
-          placeholder={t('Type a message (Enter to send, Shift+Enter for newline, Ctrl+V to paste screenshots / drag & drop files)...')}
-          value={inputText}
-          onChange={(e) => onInputChange(e.target.value)}
-          onPaste={handlePaste}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) {
-              e.preventDefault();
-              onSendMessage(e);
-            }
+          onChange={(e) => {
+            setMobilePlusOpen(false);
+            onFileSelected(e);
           }}
         />
 
-        <div className="wc-composer-footer">
-          <span className="wc-composer-hint">{t('Enter to send · Shift+Enter for newline')}</span>
-          <Button
-            intent={Intent.PRIMARY}
-            type="submit"
-            icon="send-message"
-            text={editingEvent ? t('Save') : t('Send')}
-            disabled={!inputText.trim() || uploading}
-          />
-        </div>
+        {isMobile ? (
+          <>
+            {voiceError && (
+              <Callout intent={Intent.WARNING} icon="warning-sign" compact={true} style={{ marginBottom: '6px' }}>
+                <div className="space-between">
+                  <div className="flex-1">{voiceError}</div>
+                  <Button size="small" variant="minimal" icon="cross" intent={Intent.WARNING} onClick={() => setVoiceError('')} />
+                </div>
+              </Callout>
+            )}
+
+            {recording ? (
+              <div className="wc-mobile-recording-bar">
+                <Tag intent={Intent.DANGER} icon="record" round>
+                  {t('Recording {time}', { time: `${Math.floor(recordSeconds / 60)}:${String(recordSeconds % 60).padStart(2, '0')}` })}
+                </Tag>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <Button size="small" variant="minimal" intent={Intent.DANGER} text={t('Cancel')} onClick={() => stopVoiceRecording(true)} />
+                  <Button size="small" intent={Intent.PRIMARY} text={t('Send voice')} onClick={() => stopVoiceRecording(false)} />
+                </div>
+              </div>
+            ) : (
+              <div className="wc-mobile-composer-row">
+                <Button
+                  variant="minimal"
+                  icon="microphone"
+                  disabled={uploading}
+                  onClick={() => {
+                    setMobilePlusOpen(false);
+                    startVoiceRecording();
+                  }}
+                  title={t('Record encrypted voice message')}
+                />
+                <TextArea
+                  inputRef={textareaRef}
+                  fill
+                  rows={1}
+                  autoResize
+                  className="wc-composer-textarea wc-mobile-textarea"
+                  placeholder={t('Type a message...')}
+                  value={inputText}
+                  onChange={(e) => onInputChange(e.target.value)}
+                  onFocus={() => setMobilePlusOpen(false)}
+                  onPaste={handlePaste}
+                />
+                <PopoverNext
+                  isOpen={emojiOpen}
+                  onInteraction={(next) => {
+                    setEmojiOpen(next);
+                    if (next) setMobilePlusOpen(false);
+                  }}
+                  placement={PopoverNextPlacement.TOP_END}
+                  content={<EmojiPicker onSelect={insertEmoji} />}
+                >
+                  <Button variant="minimal" icon="emoji" title={t('Insert Emoji')} />
+                </PopoverNext>
+
+                {inputText.trim() || editingEvent ? (
+                  <Button
+                    intent={Intent.PRIMARY}
+                    type="submit"
+                    text={editingEvent ? t('Save') : t('Send')}
+                    disabled={!inputText.trim() || uploading}
+                  />
+                ) : (
+                  <Button
+                    variant="minimal"
+                    icon={mobilePlusOpen ? 'cross' : 'add'}
+                    disabled={uploading}
+                    onClick={() => setMobilePlusOpen((v) => !v)}
+                    title={t('More actions')}
+                  />
+                )}
+              </div>
+            )}
+
+            {uploading && (
+              <div style={{ paddingTop: '4px' }}>
+                <Tag minimal={true} intent={Intent.PRIMARY}>{t('Encrypting and uploading...')}</Tag>
+              </div>
+            )}
+
+            {mobilePlusOpen && !recording && (
+              <div className="wc-mobile-plus-tray">
+                <button
+                  type="button"
+                  className="wc-mobile-plus-item"
+                  onClick={() => imageInputRef.current?.click()}
+                  disabled={uploading}
+                >
+                  <span className="wc-mobile-plus-icon"><Icon icon="media" size={20} /></span>
+                  <span>{t('Image')}</span>
+                </button>
+                <button
+                  type="button"
+                  className="wc-mobile-plus-item"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                >
+                  <span className="wc-mobile-plus-icon"><Icon icon="paperclip" size={20} /></span>
+                  <span>{t('File')}</span>
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="wc-composer-toolbar">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <PopoverNext
+                  isOpen={emojiOpen}
+                  onInteraction={(next) => setEmojiOpen(next)}
+                  placement={PopoverNextPlacement.TOP_START}
+                  content={<EmojiPicker onSelect={insertEmoji} />}
+                >
+                  <Button size="small" variant="minimal" icon="emoji" text={t('Emoji')} title={t('Insert Emoji')} />
+                </PopoverNext>
+
+                <Button
+                  size="small"
+                  variant="minimal"
+                  icon="media"
+                  text={t('Image')}
+                  disabled={uploading}
+                  onClick={() => imageInputRef.current?.click()}
+                  title={t('Insert image')}
+                />
+                <Button
+                  size="small"
+                  variant="minimal"
+                  icon="paperclip"
+                  text={t('File')}
+                  disabled={uploading}
+                  onClick={() => fileInputRef.current?.click()}
+                  title={t('Insert file')}
+                />
+                <Button
+                  size="small"
+                  variant="minimal"
+                  icon={recording ? 'stop' : 'microphone'}
+                  intent={recording ? Intent.DANGER : Intent.NONE}
+                  text={recording ? t('Recording {time}', { time: `${Math.floor(recordSeconds / 60)}:${String(recordSeconds % 60).padStart(2, '0')}` }) : t('Voice')}
+                  disabled={uploading}
+                  onClick={() => (recording ? stopVoiceRecording(false) : startVoiceRecording())}
+                  title={recording ? t('Click to stop and send voice') : t('Record encrypted voice message')}
+                />
+                {recording && (
+                  <>
+                    <Button size="small" intent={Intent.PRIMARY} text={t('Send voice')} onClick={() => stopVoiceRecording(false)} />
+                    <Button size="small" variant="minimal" intent={Intent.DANGER} text={t('Cancel')} onClick={() => stopVoiceRecording(true)} />
+                  </>
+                )}
+              </div>
+              {uploading && <Tag minimal={true} intent={Intent.PRIMARY}>{t('Encrypting and uploading...')}</Tag>}
+            </div>
+
+            {voiceError && (
+              <Callout intent={Intent.WARNING} icon="warning-sign" compact={true} style={{ marginBottom: '6px' }}>
+                <div className="space-between">
+                  <div className="flex-1">{voiceError}</div>
+                  <Button size="small" variant="minimal" icon="cross" intent={Intent.WARNING} onClick={() => setVoiceError('')} />
+                </div>
+              </Callout>
+            )}
+
+            <TextArea
+              inputRef={textareaRef}
+              fill
+              rows={3}
+              className="wc-composer-textarea"
+              placeholder={t('Type a message (Enter to send, Shift+Enter for newline, Ctrl+V to paste screenshots / drag & drop files)...')}
+              value={inputText}
+              onChange={(e) => onInputChange(e.target.value)}
+              onPaste={handlePaste}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) {
+                  e.preventDefault();
+                  onSendMessage(e);
+                }
+              }}
+            />
+
+            <div className="wc-composer-footer">
+              <span className="wc-composer-hint">{t('Enter to send · Shift+Enter for newline')}</span>
+              <Button
+                intent={Intent.PRIMARY}
+                type="submit"
+                icon="send-message"
+                text={editingEvent ? t('Save') : t('Send')}
+                disabled={!inputText.trim() || uploading}
+              />
+            </div>
+          </>
+        )}
       </form>
     </main>
   );

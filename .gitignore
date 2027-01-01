@@ -17,4 +17,5 @@ mobile/android/.idea
 mobile/android/capacitor-cordova-android-plugins/build
 mobile/android/app/build
 mobile/android/app/src/main/assets/public
+mobile/screenshots
 src/main/resources/static
