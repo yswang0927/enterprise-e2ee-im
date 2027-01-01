@@ -97,6 +97,7 @@ function detectWebDeviceName() {
 export async function getDeviceDisplayName({ ephemeral = false } = {}) {
   let baseName = '';
   const cap = getCapacitor();
+  const api = getDesktopApi();
   if (cap?.Plugins?.Device) {
     try {
       const info = await cap.Plugins.Device.getInfo();
@@ -105,9 +106,7 @@ export async function getDeviceDisplayName({ ephemeral = false } = {}) {
     } catch (_) {
       baseName = 'Mobile Device';
     }
-  }
-  const api = getDesktopApi();
-  if (api?.getDeviceName) {
+  } else if (api?.getDeviceName) {
     try {
       baseName = (await api.getDeviceName()) || '';
     } catch (_) {
