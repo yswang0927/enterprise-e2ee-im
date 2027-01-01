@@ -97,6 +97,12 @@ sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
 ```
 
+- 安装了Android Studio，打开项目运行到模拟器，配置ServerUrl:http://localhost:8008访问不了：
+```
+Android 官方模拟器专门保留了 10.0.2.2 这个 IP 用来代表宿主机（电脑）的 localhost。
+因此需要配置为: http://10.0.2.2:8008
+```
+
 ## 推送通知（后续大项）
 
 消息推送需要服务端 Matrix Push Gateway（FCM）+ 客户端注册 pusher：
